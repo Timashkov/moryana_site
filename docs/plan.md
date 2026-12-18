@@ -1,22 +1,37 @@
 # План (SDD snapshot)
 
 ## Базовый план
-- Источник: `../SDD-PLAN.md`
+- Источник: `../SDD-PLAN.md` и `../../megaplan.md` (полная спека, TASK-001…013).
 - Статусы в базовом плане обновляются при закрытии задач.
 
 ## Активные задачи
 
-| ID | Задача | Статус | Связь с SDD-PLAN |
+| ID | Задача | Статус | Связь с megaplan |
 |---|---|---|---|
-| D-001 | Приблизить UI к примерам из `examples/` | in_progress | P-018, частично P-004/P-015/P-016 |
-| T-NODES-001 | Страницы `/nodes/[slug]` + 8 узлов в контенте | done (code) | раздел узлов SDD-PLAN |
+| D-001 | Приблизить UI к примерам из `examples/` | in_progress | P-018 |
+| T-NODES-001 | Страницы `/nodes/[slug]` + 8 узлов в контенте | done (code) | TASK-010 |
+| T-DEPLOY-001 | GitHub Pages + Яндекс Метрика + CI | done (code), ждёт действий владельца | TASK-011, ADR-005/006 |
+
+## Т-DEPLOY-001 — что сделано
+- `astro.config.mjs`: `base=/moryana_site/`, `site=https://timashkov.github.io` (переопределяются `ASTRO_BASE` / `SITE_URL`).
+- `src/components/YandexMetrika.astro`: prod-only, ID из `PUBLIC_YANDEX_METRIKA_ID`; без ID билд идёт без скрипта.
+- `.github/workflows/deploy.yml`: build (node 20, npm ci) → deploy-pages. Base/URL из repo variables, ID из secret `YANDEX_METRIKA_ID`.
+- Dockerfile прокидывает `YANDEX_METRIKA_ID` → `PUBLIC_YANDEX_METRIKA_ID`.
+- README: раздел «Публикация на GitHub Pages».
+
+## Действия владельца (после merge в main)
+1. Сделать репо публичным (если ещё нет).
+2. Settings → Pages → Source: GitHub Actions.
+3. (Опционально) secret `YANDEX_METRIKA_ID`.
+4. Merge PR в `main` → workflow деплоит на `https://timashkov.github.io/moryana_site/`.
 
 ## Следующие шаги
 - Визуальная QA главной и страниц узлов (браузер, 320/375/768/1440) — D-001.
-- Прогнать Lighthouse (Mobile > 85, A11y > 90).
-- Уточнить часы/бюджеты узлов у владельца; решить, нужен ли пункт «Узлы» в навигации.
-
+- Прогнать Lighthouse (Mobile > 85, A11y > 90) — TASK-012.
+- T-SVG-001: реальная SVG-схема яхты «Моряна» вместо примера (нужен чертёж/фото от владельца).
+- TASK-006: 360° тур (`/tour` — заглушка); TASK-007/008/009: detail-страницы сравнений, материалов, блога.
+- Уточнить часы/бюджеты узлов у владельца.
 
 ## Примечания
-- Референсы: `../examples/site_main_example.jpg`, `../examples/boat_image_example.jpg`.
-- Ограничение: текущая среда/модель не рендерит изображения визуально, поэтому соответствие референсу фиксируется по структуре (тёмный морской стиль, hero с фото лодки, mobile-first) и требует визуальной проверки пользователем.
+- Референсы: `../examples/` (в репо отсутствует, есть `public/images/`).
+- Ограничение: среда/модель не рендерит изображения визуально — соответствие референсу требует визуальной проверки пользователем.
