@@ -3,28 +3,16 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import YachtSchema from '../components/YachtSchema.tsx';
 import { getCollection } from 'astro:content';
 
-const nodes = await getCollection('nodes');
-const blogPosts = await getCollection('blog');
+const nodes = await getCollection('nodes', () => true).catch(() => []);
 
 // Подсчёт метрик
 const doneCount = nodes.filter((n) => n.data.status === 'done').length;
 const totalCount = nodes.length;
 const totalHours = nodes.reduce((sum, n) => sum + (n.data.hours || 0), 0);
 
-// Последние события (3 шт)
-const events = [
-  ...nodes.map((n) => ({
-    date: n.data.dateFinished || n.data.dateStarted,
-    text: `${n.data.title}${n.data.status === 'done' ? ' — завершён этап' : n.data.status === 'in_progress' ? ' — в работе' : ''}`,
-  })),
-  ...blogPosts.map((p) => ({
-    date: p.data.publishedAt,
-    text: p.data.title,
-  })),
-]
-  .filter((e): e is { date: Date; text: string } => Boolean(e.date))
-  .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-  .slice(0, 3);
+// События из контента отключены: в коллекциях нет реальных записей.
+// Лента вернётся, когда появятся посты (VK / Дзен).
+const events: Array<{ date: Date; text: string }> = [];
 
 const schemaNodes = nodes.map((n) => ({
   id: n.id,
@@ -70,7 +58,7 @@ const schemaNodes = nodes.map((n) => ({
           ))}
         </ul>
       ) : (
-        <p class="text-sm text-slate-400">Пока нет событий. Добавьте даты в контент узлов или записи блога.</p>
+        <p class="text-sm text-slate-400">События появятся по мере работ. Следите за обновлениями в VK и Дзен.</p>
       )}
     </section>
   </div>

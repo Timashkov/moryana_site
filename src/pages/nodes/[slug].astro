@@ -3,13 +3,12 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import { getCollection, render } from 'astro:content';
 import { withBase } from '../../utils/paths';
 
-export function getStaticPaths() {
-  return getCollection('nodes', ({ data }) => true).then((nodes) =>
-    nodes.map((node) => ({
-      params: { slug: node.data.slug },
-      props: { node },
-    })),
-  );
+export async function getStaticPaths() {
+  const nodes = await getCollection('nodes', () => true).catch(() => []);
+  return nodes.map((node) => ({
+    params: { slug: node.data.slug },
+    props: { node },
+  }));
 }
 
 const { node } = Astro.props;
