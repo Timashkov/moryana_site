@@ -2,11 +2,11 @@
 import { withBase } from '../utils/paths';
 
 const navItems = [
-  { href: '/', label: 'Главная' },
-  { href: '/tour', label: 'Тур' },
-  { href: '/comparison', label: 'До / После' },
-  { href: '/materials', label: 'Материалы' },
-  { href: '/blog', label: 'Блог' },
+  { href: '/', label: 'Главная', wip: false },
+  { href: '/tour', label: 'Тур', wip: true },
+  { href: '/comparison', label: 'До / После', wip: true },
+  { href: '/materials', label: 'Материалы', wip: true },
+  { href: '/blog', label: 'Блог', wip: true },
 ];
 
 const pathname = Astro.url.pathname;
@@ -31,23 +31,58 @@ const isActive = (href: string) => {
         <span></span><span></span><span></span>
       </summary>
       <nav class="mobile-nav-panel glass-card" aria-label="Мобильная навигация">
-        {navItems.map((item) => (
-          <a href={withBase(item.href)} class:list={['mobile-nav-link', { active: isActive(item.href) }]}>
-            <span class="nav-index" aria-hidden="true">/</span>{item.label}
-          </a>
-        ))}
+        {navItems.map((item) =>
+          item.wip ? (
+            <button type="button" class="mobile-nav-link wip-link" data-wip="true">
+              <span class="nav-index" aria-hidden="true">/</span>{item.label}
+            </button>
+          ) : (
+            <a href={withBase(item.href)} class:list={['mobile-nav-link', { active: isActive(item.href) }]}>
+              <span class="nav-index" aria-hidden="true">/</span>{item.label}
+            </a>
+          ),
+        )}
       </nav>
     </details>
 
     <nav class="desktop-nav" aria-label="Основная навигация">
-      {navItems.map((item) => (
-        <a href={withBase(item.href)} class:list={['nav-link', { active: isActive(item.href) }]}>
-          {item.label}
-        </a>
-      ))}
+      {navItems.map((item) =>
+        item.wip ? (
+          <button type="button" class="nav-link wip-link" data-wip="true">
+            {item.label}
+          </button>
+        ) : (
+          <a href={withBase(item.href)} class:list={['nav-link', { active: isActive(item.href) }]}>
+            {item.label}
+          </a>
+        ),
+      )}
     </nav>
   </div>
 </header>
+
+<div id="wip-toast" class="wip-toast glass-card" role="status" aria-live="polite" hidden>
+  UNDER CONSTRUCTION
+</div>
+
+<script is:inline>
+  (function () {
+    var toast = document.getElementById('wip-toast');
+    var timer;
+    document.addEventListener('click', function (e) {
+      var target = e.target.closest('[data-wip]');
+      if (!target || !toast) return;
+      e.preventDefault();
+      toast.hidden = false;
+      toast.classList.add('visible');
+      clearTimeout(timer);
+      timer = setTimeout(function () {
+        toast.classList.remove('visible');
+        timer = setTimeout(function () { toast.hidden = true; }, 300);
+      }, 2500);
+    });
+  })();
+</script>
 
 <style>
   .site-header {
@@ -178,6 +213,41 @@ const isActive = (href: string) => {
     color: #f8f3e8;
   }
   .nav-index { color: var(--color-accent-cyan); }
+
+  /* WIP nav items behave like links but show a toast instead of navigating. */
+  .wip-link {
+    background: transparent;
+    border: 1px solid transparent;
+    cursor: pointer;
+    font: inherit;
+    text-align: left;
+    width: 100%;
+  }
+  .desktop-nav .wip-link { width: auto; }
+  .wip-link:hover {
+    background: rgba(245, 158, 11, 0.08);
+    color: #f8f3e8;
+  }
+
+  .wip-toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(1.25rem + env(safe-area-inset-bottom));
+    transform: translate(-50%, 0.5rem);
+    z-index: 100;
+    padding: 0.75rem 1.25rem;
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    letter-spacing: 0.12em;
+    color: var(--color-accent-amber);
+    opacity: 0;
+    transition: opacity 0.3s ease, transform 0.3s ease;
+    pointer-events: none;
+  }
+  .wip-toast.visible {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
   @media (min-width: 900px) {
     .desktop-nav { display: inline-flex; }
     .brand-tag { display: inline; }

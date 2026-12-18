@@ -35,7 +35,8 @@ const statusBadgeClasses: Record<Node['status'], string> = {
 
 export default function YachtSchema({ nodes, totalHours, doneCount, totalCount }: YachtSchemaProps) {
   const [activeNode, setActiveNode] = useState<Node | null>(null);
-  const progress = totalCount ? Math.round((doneCount / totalCount) * 100) : 0;
+  const hasNodes = totalCount > 0;
+  const progress = hasNodes ? Math.round((doneCount / totalCount) * 100) : null;
   const base = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
 
   return (
@@ -45,9 +46,11 @@ export default function YachtSchema({ nodes, totalHours, doneCount, totalCount }
         <div className="absolute top-2 left-2 md:top-6 md:left-6 glass-card p-2 md:p-4 z-10 max-w-[180px] md:max-w-none">
           <h3 className="mono text-[10px] md:text-sm accent-amber font-bold">МОРЯНА / АЛЬКОР</h3>
           <p className="text-[10px] md:text-xs text-slate-400 mt-1">
-            Готовность: <span className="accent-cyan font-bold">{progress}%</span>
+            Готовность: <span className="accent-cyan font-bold">{progress === null ? 'n/a' : `${progress}%`}</span>
           </p>
-          <p className="text-[10px] md:text-xs text-slate-400">{totalCount} узлов · {totalHours} ч</p>
+          <p className="text-[10px] md:text-xs text-slate-400">
+            {hasNodes ? `${totalCount} узлов · ${totalHours} ч` : 'n/a'}
+          </p>
         </div>
 
         {/* [B] SVG СХЕМА */}
