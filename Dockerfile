@@ -10,7 +10,12 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 ARG YANDEX_METRIKA_ID=""
+ARG ASTRO_BASE="/moryana_site/"
+ARG SITE_URL="https://timashkov.github.io"
 ENV YANDEX_METRIKA_ID=${YANDEX_METRIKA_ID}
+ENV PUBLIC_YANDEX_METRIKA_ID=${YANDEX_METRIKA_ID}
+ENV ASTRO_BASE=${ASTRO_BASE}
+ENV SITE_URL=${SITE_URL}
 RUN npm run build
 
 # Stage 3: Serve (for local preview)

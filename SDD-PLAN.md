@@ -578,6 +578,4 @@ export default function YachtSchema({ nodes, totalHours, doneCount, totalCount }
 - Билд проходит
 - Lighthouse mobile > 85
 - Визуально соответствует референсам (тёмный чертёж + glassmorphism + floating UI)
-</content>
-</write_to_file>
 

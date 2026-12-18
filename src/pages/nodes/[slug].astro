@@ -1,0 +1,126 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getCollection, render } from 'astro:content';
+import { withBase } from '../../utils/paths';
+
+export function getStaticPaths() {
+  return getCollection('nodes', ({ data }) => true).then((nodes) =>
+    nodes.map((node) => ({
+      params: { slug: node.data.slug },
+      props: { node },
+    })),
+  );
+}
+
+const { node } = Astro.props;
+const { Content } = await render(node);
+const { title, status, category, hours, cost, dateStarted, dateFinished, tags, relatedArticle, coverImage } = node.data;
+
+const statusLabels: Record<string, string> = {
+  not_started: 'НЕ НАЧАТО',
+  in_progress: 'В РАБОТЕ',
+  done: 'ГОТОВО',
+};
+const statusBadgeClasses: Record<string, string> = {
+  not_started: 'bg-red-500/20 text-red-400',
+  in_progress: 'bg-amber-500/20 text-amber-400',
+  done: 'bg-emerald-500/20 text-emerald-400',
+};
+
+const formatDate = (d?: Date) =>
+  d ? new Date(d).toLocaleDateString('ru-RU', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
+---
+
+<BaseLayout title={`${title} — узел «Моряна»`} description={`Статус узла «${title}»: прогресс реставрации, материалы и заметки.`} image={coverImage}>
+  <article class="page-wrap">
+    <nav class="mono breadcrumbs" aria-label="Навигация">
+      <a href={withBase('/')}>Главная</a>
+      <span aria-hidden="true">/</span>
+      <span class="current">{title}</span>
+    </nav>
+
+    <header class="node-header">
+      <h1 class="mono node-title">{title}</h1>
+      <div class="badges">
+        <span class={`status-badge ${statusBadgeClasses[status]}`}>{statusLabels[status]}</span>
+        <span class="mono meta-chip">Категория: {category}</span>
+        {typeof hours === 'number' && <span class="mono meta-chip">Часы: <b class="accent-cyan">{hours}</b></span>}
+        {typeof cost === 'number' && <span class="mono meta-chip">Бюджет: <b class="accent-cyan">{cost.toLocaleString('ru-RU')}</b> ₽</span>}
+        <span class="mono meta-chip">Начат: {formatDate(dateStarted)}</span>
+        <span class="mono meta-chip">Завершён: {formatDate(dateFinished)}</span>
+      </div>
+      {tags.length > 0 && (
+        <ul class="tags">
+          {tags.map((tag) => (
+            <li class="mono tag">#{tag}</li>
+          ))}
+        </ul>
+      )}
+    </header>
+
+    {coverImage && (
+      <figure class="cover glass-card">
+        <img src={withBase(coverImage)} alt={title} loading="lazy" />
+      </figure>
+    )}
+
+    <div class="glass-card prose-card">
+      <Content />
+    </div>
+
+    {relatedArticle && (
+      <a href={relatedArticle} class="btn-primary related-link" target="_blank" rel="noopener">
+        Читать статью о работе →
+      </a>
+    )}
+  </article>
+</BaseLayout>
+
+<style>
+  .page-wrap {
+    width: min(100% - 2rem, 880px);
+    margin-inline: auto;
+    padding: 1rem 0 2.5rem;
+  }
+  .breadcrumbs {
+    display: flex;
+    gap: 0.5rem;
+    font-size: 0.8rem;
+    color: var(--muted);
+    margin-bottom: 1.25rem;
+  }
+  .breadcrumbs a { color: var(--color-accent-cyan); text-decoration: none; }
+  .breadcrumbs a:hover { text-decoration: underline; }
+  .node-header { margin-bottom: 1.5rem; }
+  .node-title {
+    font-size: clamp(1.6rem, 5vw, 2.6rem);
+    color: var(--color-accent-amber);
+    margin: 0 0 0.75rem;
+  }
+  .badges { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+  .status-badge {
+    font-size: 0.72rem;
+    padding: 0.25rem 0.6rem;
+    border-radius: 9999px;
+  }
+  .meta-chip {
+    font-size: 0.72rem;
+    color: var(--muted);
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    border-radius: 9999px;
+    padding: 0.25rem 0.6rem;
+  }
+  .tags { list-style: none; display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0; margin: 0.9rem 0 0; }
+  .tag { font-size: 0.72rem; color: var(--color-accent-cyan); }
+  .cover { margin: 0 0 1.5rem; overflow: hidden; }
+  .cover img { display: block; width: 100%; height: auto; }
+  .prose-card { padding: 1.5rem; }
+  .prose-card :global(h1), .prose-card :global(h2), .prose-card :global(h3) {
+    font-family: var(--font-mono);
+    color: #f5efe3;
+  }
+  .prose-card :global(h2) { font-size: 1.25rem; margin: 1.6rem 0 0.6rem; }
+  .prose-card :global(p), .prose-card :global(li) { color: #c4d1db; line-height: 1.75; }
+  .prose-card :global(a) { color: var(--color-accent-cyan); }
+  .related-link { display: inline-block; margin-top: 1.5rem; text-decoration: none; }
+</style>
