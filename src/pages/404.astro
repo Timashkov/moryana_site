@@ -1,0 +1,25 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { withBase } from '../utils/paths';
+---
+
+<BaseLayout title="404 — Моряна" description="Страница не найдена">
+  <section class="notfound">
+    <div class="container-shell inner">
+      <p class="section-label">404</p>
+      <h1 class="title">Страница не найдена</h1>
+      <p class="text">Похоже, этой страницы нет. Вернитесь на главную или откройте один из разделов проекта.</p>
+      <div class="actions">
+        <a class="btn btn-primary" href={withBase('/')}>На главную</a>
+        <a class="btn btn-secondary" href={withBase('/blog')}>Журнал работ</a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+<style>
+  .notfound { padding: 5rem 0; display: flex; align-items: center; min-height: 60vh; }
+  .inner { max-width: 800px; }
+  .title { margin: 0; font-size: clamp(2.6rem, 8vw, 5rem); color: #f5f8fb; }
+  .text { margin: 1rem 0 0; color: var(--muted); max-width: 38rem; line-height: 1.8; }
+  .actions { margin-top: 1.75rem; display: flex; gap: 0.9rem; flex-wrap: wrap; }
+</style>

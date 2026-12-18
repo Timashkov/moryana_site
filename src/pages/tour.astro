@@ -1,0 +1,27 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="Тур — Моряна" description="Интерактивный 360° тур по яхте и мастерской">
+  <section class="page-hero">
+    <div class="container-shell">
+      <p class="section-label">Тур</p>
+      <h1 class="section-title">Интерактивный осмотр</h1>
+      <p class="section-lead">Здесь появится 360°-тур по яхте и мастерской: ключевые точки, комментарии и переходы между сценами.</p>
+    </div>
+  </section>
+  <section class="section section-tight">
+    <div class="container-shell">
+      <div class="surface-card placeholder-card">
+        <p class="placeholder-kicker">В разработке</p>
+        <p class="placeholder-text">Следующий шаг — подключение панорам и интерактивных меток (P-012).</p>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+<style>
+  .page-hero { padding: 4.5rem 0 1rem; }
+  .placeholder-card { padding: 1.5rem; }
+  .placeholder-kicker { margin: 0 0 0.5rem; color: var(--accent); font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; font-size: 0.78rem; }
+  .placeholder-text { margin: 0; color: var(--muted); }
+</style>

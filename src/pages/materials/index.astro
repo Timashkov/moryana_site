@@ -1,0 +1,40 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getCollection } from 'astro:content';
+
+const items = (await getCollection('materials')).sort((a, b) => b.data.publishedAt.getTime() - a.data.publishedAt.getTime());
+const categoryLabels: Record<string, string> = { technology: 'Технология', materials: 'Материалы', tools: 'Инструменты', documents: 'Документы' };
+---
+
+<BaseLayout title="Материалы — Моряна" description="Материалы, технологии и практические заметки по реставрации">
+  <section class="page-hero">
+    <div class="container-shell">
+      <p class="section-label">Материалы</p>
+      <h1 class="section-title">Технологии и решения</h1>
+      <p class="section-lead">Подборка практических заметок: чем и как восстанавливается яхта, какие материалы используются и почему.</p>
+    </div>
+  </section>
+  <section class="section section-tight">
+    <div class="container-shell grid">
+      {items.map((item) => (
+        <article class="surface-card card">
+          <p class="kicker">{categoryLabels[item.data.category] || item.data.category}</p>
+          <h2 class="title">{item.data.title}</h2>
+          <p class="text">{item.data.summary}</p>
+          <p class="meta">{item.data.publishedAt.toLocaleDateString('ru-RU')}</p>
+        </article>
+      ))}
+      {items.length === 0 && <div class="surface-card card"><p class="text">Пока нет материалов.</p></div>}
+    </div>
+  </section>
+</BaseLayout>
+<style>
+  .page-hero { padding: 4.5rem 0 1rem; }
+  .grid { display: grid; gap: 1rem; grid-template-columns: 1fr; }
+  .card { padding: 1.5rem; }
+  .kicker { margin: 0 0 0.7rem; color: var(--accent); font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; font-size: 0.76rem; }
+  .title { margin: 0; font-size: 1.8rem; color: #f5f8fb; line-height: 1.15; }
+  .text { margin: 0.8rem 0 0; color: #c4d1db; line-height: 1.75; }
+  .meta { margin: 1rem 0 0; color: var(--muted); font-size: 0.9rem; }
+  @media (min-width: 900px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>

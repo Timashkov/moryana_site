@@ -1,0 +1,11 @@
+FROM node:20-alpine
+WORKDIR /app
+
+# Install dependencies (no lockfile required for first bootstrap)
+COPY package.json package-lock.json* ./
+RUN if [ -f package-lock.json ]; then npm ci; else npm install; fi
+
+COPY . .
+
+EXPOSE 4321
+CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]

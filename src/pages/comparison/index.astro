@@ -1,0 +1,68 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getCollection } from 'astro:content';
+import ImageCompare from '../../components/ImageCompare';
+import { withBase } from '../../utils/paths';
+
+const items = await getCollection('comparisons');
+const demoBefore = withBase('/images/boat-hero.jpg');
+const demoAfter = withBase('/images/boat-hero.jpg');
+---
+
+<BaseLayout title="Сравнения — Моряна" description="Фото до и после реставрации узлов яхты">
+  <section class="page-hero">
+    <div class="container-shell">
+      <p class="section-label">До / После</p>
+      <h1 class="section-title">Визуальная дельта</h1>
+      <p class="section-lead">Сравнения фиксируют прогресс реставрации по узлам. Ниже — базовый компонент сравнения (MVP) и список записей.</p>
+    </div>
+  </section>
+
+  <section class="section section-tight">
+    <div class="container-shell compare-layout">
+      <div class="compare-copy">
+        <p class="section-label">Компонент</p>
+        <h2 class="section-title">Слайдер до/после</h2>
+        <p class="section-lead">Работает мышью, touch и клавиатурой (стрелки, Home/End). Для демонстрации используется текущее фото; реальные пары будут подключены к контенту сравнений.</p>
+      </div>
+      <ImageCompare
+        client:visible
+        beforeSrc={demoBefore}
+        afterSrc={demoAfter}
+        beforeAlt="Яхта Моряна до реставрации (демо-изображение)"
+        afterAlt="Яхта Моряна после реставрации (демо-изображение)"
+        beforeLabel="ДО"
+        afterLabel="ПОСЛЕ"
+        initial={46}
+      />
+    </div>
+  </section>
+
+  <section class="section section-tight">
+    <div class="container-shell grid">
+      {items.map((item) => (
+        <article class="glass-card card">
+          <p class="kicker">{item.data.category}</p>
+          <h2 class="title">{item.data.title}</h2>
+          <p class="text">{item.data.description || 'Описание будет добавлено.'}</p>
+          <p class="meta mono">Запись в коллекции: {item.data.slug}</p>
+        </article>
+      ))}
+      {items.length === 0 && <div class="glass-card card"><p class="text">Пока нет сравнений.</p></div>}
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .page-hero { padding: 4.5rem 0 1rem; }
+  .compare-layout { display: grid; gap: 1rem; align-items: start; }
+  .grid { display: grid; gap: 1rem; }
+  .card { padding: 1.25rem; }
+  .kicker { margin: 0 0 0.7rem; color: var(--color-accent-amber); font-family: var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; font-size: 0.74rem; }
+  .title { margin: 0; font-size: clamp(1.3rem, 3vw, 2rem); color: #f5efe3; }
+  .text { margin: 0.8rem 0 0; color: #c4d1db; line-height: 1.75; }
+  .meta { margin: 1rem 0 0; color: var(--muted); font-size: 0.8rem; }
+  @media (min-width: 980px) {
+    .compare-layout { grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr); gap: 1.25rem; }
+  }
+</style>

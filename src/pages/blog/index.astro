@@ -1,0 +1,44 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getCollection } from 'astro:content';
+
+const items = (await getCollection('blog')).sort((a, b) => b.data.publishedAt.getTime() - a.data.publishedAt.getTime());
+---
+
+<BaseLayout title="Блог — Моряна" description="Журнал реставрации деревянной яхты">
+  <section class="page-hero">
+    <div class="container-shell">
+      <p class="section-label">Блог</p>
+      <h1 class="section-title">Журнал работ</h1>
+      <p class="section-lead">Короткие записи о ходе реставрации, находках в корпусе, решениях и следующих шагах.</p>
+    </div>
+  </section>
+  <section class="section section-tight">
+    <div class="container-shell list">
+      {items.map((item) => (
+        <article class="surface-card card">
+          <div class="topline">
+            <p class="kicker">Запись</p>
+            <p class="date">{item.data.publishedAt.toLocaleDateString('ru-RU')}</p>
+          </div>
+          <h2 class="title">{item.data.title}</h2>
+          <p class="text">{item.data.summary}</p>
+          {item.data.externalUrl && <a class="ext" href={item.data.externalUrl} target="_blank" rel="noopener noreferrer">Читать во внешнем источнике →</a>}
+        </article>
+      ))}
+      {items.length === 0 && <div class="surface-card card"><p class="text">Пока нет записей.</p></div>}
+    </div>
+  </section>
+</BaseLayout>
+<style>
+  .page-hero { padding: 4.5rem 0 1rem; }
+  .list { display: grid; gap: 1rem; }
+  .card { padding: 1.5rem; }
+  .topline { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; margin-bottom: 0.7rem; }
+  .kicker { margin: 0; color: var(--accent); font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; font-size: 0.76rem; }
+  .date { margin: 0; color: var(--muted); font-size: 0.9rem; }
+  .title { margin: 0; font-size: 2rem; color: #f5f8fb; line-height: 1.1; }
+  .text { margin: 0.8rem 0 0; color: #c4d1db; line-height: 1.75; max-width: 52rem; }
+  .ext { display: inline-block; margin-top: 1rem; color: #e7d0ae; text-decoration: none; font-weight: 600; }
+  .ext:hover { color: #fff; }
+</style>

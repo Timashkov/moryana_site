@@ -1,0 +1,93 @@
+import { defineCollection, z } from 'astro:content';
+import { glob } from 'astro/loaders';
+
+const nodes = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/nodes' }),
+  schema: z.object({
+    title: z.string().min(1),
+    slug: z.string().regex(/^[a-z0-9-]+$/),
+    status: z.enum(['not_started', 'in_progress', 'done']),
+    category: z.enum(['hull', 'deck', 'rigging', 'interior', 'steering']),
+    position: z.object({
+      x: z.number().min(0).max(100),
+      y: z.number().min(0).max(100),
+    }),
+    cost: z.number().nonnegative().optional(),
+    hours: z.number().nonnegative().optional(),
+    dateStarted: z.coerce.date().optional(),
+    dateFinished: z.coerce.date().optional(),
+    tags: z.array(z.string()).default([]),
+    coverImage: z.string().optional(),
+    relatedArticle: z.string().url().optional(),
+  }),
+});
+
+const comparisons = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/comparisons' }),
+  schema: z.object({
+    title: z.string().min(1),
+    slug: z.string().regex(/^[a-z0-9-]+$/),
+    beforeImage: z.string(),
+    afterImage: z.string(),
+    beforeLabel: z.string().default('До'),
+    afterLabel: z.string().default('После'),
+    category: z.enum(['cabin', 'deck', 'cockpit', 'hull', 'other']),
+    cost: z.number().nonnegative().optional(),
+    hours: z.number().nonnegative().optional(),
+    description: z.string().optional(),
+    tags: z.array(z.string()).default([]),
+  }),
+});
+
+const tourPoints = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/tour-points' }),
+  schema: z.object({
+    title: z.string().min(1),
+    slug: z.string().regex(/^[a-z0-9-]+$/),
+    scene: z.enum(['yacht', 'workshop']),
+    panoramaImage: z.string(),
+    pitch: z.number().min(-90).max(90).default(0),
+    yaw: z.number().min(-180).max(180).default(0),
+    hfov: z.number().positive().default(110),
+    hotspots: z
+      .array(
+        z.object({
+          type: z.enum(['info', 'link', 'scene']),
+          pitch: z.number(),
+          yaw: z.number(),
+          text: z.string(),
+          target: z.string().optional(),
+        })
+      )
+      .default([]),
+  }),
+});
+
+const materials = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/materials' }),
+  schema: z.object({
+    title: z.string().min(1),
+    slug: z.string().regex(/^[a-z0-9-]+$/),
+    category: z.enum(['technology', 'materials', 'tools', 'documents']),
+    summary: z.string().max(200),
+    coverImage: z.string().optional(),
+    tags: z.array(z.string()).default([]),
+    publishedAt: z.coerce.date(),
+    updatedAt: z.coerce.date().optional(),
+  }),
+});
+
+const blog = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/blog' }),
+  schema: z.object({
+    title: z.string().min(1),
+    slug: z.string().regex(/^[a-z0-9-]+$/),
+    summary: z.string().max(200),
+    coverImage: z.string().optional(),
+    tags: z.array(z.string()).default([]),
+    publishedAt: z.coerce.date(),
+    externalUrl: z.string().url().optional(),
+  }),
+});
+
+export const collections = { nodes, comparisons, tourPoints, materials, blog };
