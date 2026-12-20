@@ -38,6 +38,7 @@ export default function YachtSchema({ nodes, totalHours, doneCount, totalCount }
   const hasNodes = totalCount > 0;
   const progress = hasNodes ? Math.round((doneCount / totalCount) * 100) : null;
   const base = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
+  const yachtImage = `${base}/images/full_n_hull.svg`;
 
   return (
     <div className="relative w-full">
@@ -63,17 +64,17 @@ export default function YachtSchema({ nodes, totalHours, doneCount, totalCount }
           </defs>
           <rect x="0" y="0" width="100" height="60" fill="url(#grid20)" opacity="0.35" />
 
-          {/* Силуэт яхты */}
-          <g fill="none" stroke="#e8dcc4" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M15 40 Q50 48 85 40 L80 44 Q50 50 20 44 Z" strokeWidth="0.7" />
-            <path d="M20 40 L80 40" strokeWidth="0.35" opacity="0.8" />
-            <line x1="50" y1="40" x2="50" y2="10" strokeWidth="0.6" />
-            <path d="M50 12 L70 38 L50 38 Z" strokeWidth="0.5" />
-            <path d="M50 15 L32 38 L50 38 Z" strokeWidth="0.5" />
-            <line x1="50" y1="40" x2="50" y2="46" strokeWidth="0.5" />
-            <path d="M47 46 L53 46 L52 48 L48 48 Z" strokeWidth="0.45" />
-            <path d="M78 41 L84 41 L83 44 L79 44 Z" strokeWidth="0.45" />
-          </g>
+          {/* Реальная схема яхты */}
+          <image
+            href={yachtImage}
+            x="0"
+            y="0"
+            width="100"
+            height="60"
+            preserveAspectRatio="xMidYMid meet"
+            pointerEvents="none"
+            aria-hidden="true"
+          />
 
           {/* Маркеры узлов */}
           {nodes.map((node) => {

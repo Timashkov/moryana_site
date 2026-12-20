@@ -1,8 +1,8 @@
 ---
 title: Каюта
 slug: cabin
-beforeImage: /moryana-site/images/before-after/cabin-before.jpg
-afterImage: /moryana-site/images/before-after/cabin-after.jpg
+beforeImage: /images/before-after/cabin-before.jpg
+afterImage: /images/before-after/cabin-after.jpg
 beforeLabel: До
 afterLabel: После
 category: cabin

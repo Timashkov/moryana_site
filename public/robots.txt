@@ -1,3 +1,3 @@
 User-agent: *
 Allow: /
-Sitemap: https://username.github.io/moryana-site/sitemap-index.xml
+Sitemap: https://timashkov.github.io/moryana_site/sitemap-index.xml
