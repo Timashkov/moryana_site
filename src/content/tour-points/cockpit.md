@@ -2,7 +2,7 @@
 title: Кокпит
 slug: cockpit
 scene: yacht
-panoramaImage: /moryana-site/images/panoramas/cockpit.jpg
+panoramaImage: /images/panoramas/cockpit.jpg
 pitch: 0
 yaw: 0
 hfov: 110
