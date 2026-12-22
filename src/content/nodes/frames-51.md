@@ -1,0 +1,23 @@
+---
+title: Шпангоут №51
+category: hull
+weight: 3
+stages:
+  - name: Ревью/обследование
+    weight: 1
+    status: done
+  - name: Демонтаж/подготовка
+    weight: 2
+    status: done
+  - name: Изготовление/ремонт
+    weight: 5
+    status: done
+  - name: Установка
+    weight: 2
+    status: done
+tags: [шпангоуты, корпус]
+---
+
+# Шпангоут №51
+
+Шпангоут корпуса «Моряны» (всего 61). Стадии не начаты до подтверждения фактов по этому шпангоуту.

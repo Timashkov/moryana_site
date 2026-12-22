@@ -1,17 +1,27 @@
 import { defineCollection, z } from 'astro:content';
 import { glob } from 'astro/loaders';
 
+const stageStatus = z.enum(['not_started', 'in_progress', 'done']);
+
+const stage = z.object({
+  name: z.string().min(1),
+  weight: z.number().positive(),
+  status: stageStatus,
+  progress: z.number().min(0).max(1).optional(),
+});
+
 const nodes = defineCollection({
   loader: glob({ pattern: '**/*.md', base: './src/content/nodes' }),
   schema: z.object({
     title: z.string().min(1),
-    slug: z.string().regex(/^[a-z0-9-]+$/),
-    status: z.enum(['not_started', 'in_progress', 'done']),
-    category: z.enum(['hull', 'deck', 'rigging', 'interior', 'steering']),
+    slug: z.string().regex(/^[a-z0-9-]+$/).optional(),
+    category: z.enum(['hull', 'interior', 'equipment', 'rigging']),
+    weight: z.number().positive().default(1),
+    stages: z.array(stage).default([]),
     position: z.object({
       x: z.number().min(0).max(100),
-      y: z.number().min(0).max(100),
-    }),
+      y: z.number().min(0).max(60),
+    }).optional(),
     cost: z.number().nonnegative().optional(),
     hours: z.number().nonnegative().optional(),
     dateStarted: z.coerce.date().optional(),

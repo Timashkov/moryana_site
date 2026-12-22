@@ -2,18 +2,21 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { getCollection, render } from 'astro:content';
 import { withBase } from '../../utils/paths';
+import { calculateNodeProgress, deriveNodeStatus, formatPercent, toPercent } from '../../utils/progress';
 
 export async function getStaticPaths() {
   const nodes = await getCollection('nodes', () => true).catch(() => []);
   return nodes.map((node) => ({
-    params: { slug: node.data.slug },
+    params: { slug: node.data.slug ?? node.id },
     props: { node },
   }));
 }
 
 const { node } = Astro.props;
 const { Content } = await render(node);
-const { title, status, category, hours, cost, dateStarted, dateFinished, tags, relatedArticle, coverImage } = node.data;
+const { title, category, stages, hours, cost, dateStarted, dateFinished, tags, relatedArticle, coverImage } = node.data;
+const status = deriveNodeStatus({ stages });
+const progress = toPercent(calculateNodeProgress({ stages }));
 
 const statusLabels: Record<string, string> = {
   not_started: 'НЕ НАЧАТО',
@@ -43,6 +46,7 @@ const formatDate = (d?: Date) =>
       <div class="badges">
         <span class={`status-badge ${statusBadgeClasses[status]}`}>{statusLabels[status]}</span>
         <span class="mono meta-chip">Категория: {category}</span>
+        <span class="mono meta-chip">Прогресс: <b class="accent-cyan">{formatPercent(progress)}</b></span>
         {typeof hours === 'number' && <span class="mono meta-chip">Часы: <b class="accent-cyan">{hours}</b></span>}
         {typeof cost === 'number' && <span class="mono meta-chip">Бюджет: <b class="accent-cyan">{cost.toLocaleString('ru-RU')}</b> ₽</span>}
         <span class="mono meta-chip">Начат: {formatDate(dateStarted)}</span>
@@ -56,6 +60,24 @@ const formatDate = (d?: Date) =>
         </ul>
       )}
     </header>
+
+    {stages.length > 0 && (
+      <section class="glass-card stages-card" aria-label="Стадии работ">
+        <h2 class="mono stages-title">Стадии</h2>
+        <ul class="stages-list">
+          {stages.map((stage) => (
+            <li class="stage-row">
+              <span class="mono stage-name">{stage.name}</span>
+              <span class="mono stage-meta">вес {stage.weight}</span>
+              <span class={`stage-status ${statusBadgeClasses[stage.status]}`}>
+                {statusLabels[stage.status]}
+                {stage.status === 'in_progress' ? ` · ${Math.round((stage.progress ?? 0.5) * 100)}%` : ''}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
 
     {coverImage && (
       <figure class="cover glass-card">
@@ -111,6 +133,19 @@ const formatDate = (d?: Date) =>
   }
   .tags { list-style: none; display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0; margin: 0.9rem 0 0; }
   .tag { font-size: 0.72rem; color: var(--color-accent-cyan); }
+  .stages-card { padding: 1rem 1.25rem; margin-bottom: 1.5rem; }
+  .stages-title { font-size: 0.9rem; color: var(--color-accent-amber); margin-bottom: 0.75rem; }
+  .stages-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem; }
+  .stage-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 0.5rem 0.75rem;
+    align-items: center;
+    font-size: 0.78rem;
+  }
+  .stage-name { color: #f3ead8; }
+  .stage-meta { color: var(--muted); font-size: 0.72rem; white-space: nowrap; }
+  .stage-status { font-size: 0.68rem; padding: 0.2rem 0.55rem; border-radius: 9999px; white-space: nowrap; }
   .cover { margin: 0 0 1.5rem; overflow: hidden; }
   .cover img { display: block; width: 100%; height: auto; }
   .prose-card { padding: 1.5rem; }
