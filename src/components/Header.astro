@@ -6,7 +6,7 @@ const navItems = [
   { href: '/tour', label: 'Тур', wip: true },
   { href: '/comparison', label: 'До / После', wip: true },
   { href: '/materials', label: 'Материалы', wip: true },
-  { href: '/blog', label: 'Блог', wip: true },
+  { href: '/articles/', label: 'Статьи', wip: false },
 ];
 
 const pathname = Astro.url.pathname;
@@ -219,7 +219,7 @@ const isActive = (href: string) => {
     background: transparent;
     border: 1px solid transparent;
     cursor: pointer;
-    font: inherit;
+    /* No font reset here: it would override the mono font set by .nav-link / .mobile-nav-link. */
     text-align: left;
     width: 100%;
   }

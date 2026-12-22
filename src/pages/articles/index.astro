@@ -1,0 +1,33 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getCollection } from 'astro:content';
+
+const articles = (await getCollection('articles'))
+  .sort((a, b) => b.data.publishedAt - a.data.publishedAt);
+---
+
+<BaseLayout title="Статьи">
+  <h1 class="mono text-3xl md:text-4xl accent-amber mb-6">Статьи</h1>
+  <p class="text-slate-400 mb-8">Полные версии статей опубликованы на Дзен. Здесь — выжимки и ссылки.</p>
+  
+  <div class="grid gap-4">
+    {articles.map(article => (
+      <a href={article.data.sourceUrl} target="_blank" rel="noopener" 
+         class="glass-card p-5 flex flex-col md:flex-row gap-4 items-start hover:border-amber-400/30 transition-all">
+        <div class="flex-1">
+          <h2 class="mono text-lg accent-amber">{article.data.title}</h2>
+          <p class="text-sm text-slate-400 mt-2">{article.data.summary}</p>
+          <div class="flex flex-wrap gap-2 mt-3">
+            {article.data.tags.map(tag => (
+              <span class="text-xs px-2 py-1 rounded-full border border-amber-50/20 text-slate-300">{tag}</span>
+            ))}
+          </div>
+          <span class="text-xs accent-cyan mono mt-3 block">
+            {article.data.publishedAt.toLocaleDateString('ru-RU', { year: 'numeric', month: 'long', day: 'numeric' })}
+          </span>
+        </div>
+        <span class="btn-primary text-xs whitespace-nowrap">Читать на Дзен →</span>
+      </a>
+    ))}
+  </div>
+</BaseLayout>
