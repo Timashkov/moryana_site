@@ -90,4 +90,17 @@ const blog = defineCollection({
   }),
 });
 
-export const collections = { nodes, comparisons, tourPoints, materials, blog };
+const articles = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/articles' }),
+  schema: z.object({
+    title: z.string(),
+    summary: z.string().max(300),
+    publishedAt: z.coerce.date(),
+    sourceUrl: z.string().url(),
+    coverImage: z.string().optional(),
+    tags: z.array(z.string()).default([]),
+  }),
+});
+
+
+export const collections = { nodes, articles, comparisons, tourPoints, materials, blog };
