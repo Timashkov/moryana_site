@@ -2,24 +2,22 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import YachtSchema from '../components/YachtSchema.tsx';
 import { getCollection } from 'astro:content';
+import { calculateProgress, formatPercent, pluralizeNodes } from '../utils/progress';
 
 const nodes = await getCollection('nodes', () => true).catch(() => []);
-
-// Подсчёт метрик
-const doneCount = nodes.filter((n) => n.data.status === 'done').length;
-const totalCount = nodes.length;
-const totalHours = nodes.reduce((sum, n) => sum + (n.data.hours || 0), 0);
+const report = calculateProgress(nodes);
 
 // События из контента отключены: в коллекциях нет реальных записей.
 // Лента вернётся, когда появятся посты (VK / Дзен).
 const events: Array<{ date: Date; text: string }> = [];
 
-const schemaNodes = nodes.map((n) => ({
+const schemaNodes = report.nodes.map((n) => ({
   id: n.id,
-  title: n.data.title,
-  status: n.data.status,
-  position: n.data.position,
-  hours: n.data.hours,
+  title: n.title,
+  status: n.status,
+  progress: n.percent,
+  position: n.position,
+  hours: n.hours,
 }));
 ---
 
@@ -32,14 +30,68 @@ const schemaNodes = nodes.map((n) => ({
     </section>
 
     <!-- БЛОК 2: СХЕМА -->
-    <section class="relative w-full glass-card overflow-hidden mb-8 md:mb-12 schema-shell" aria-label="Схема яхты и статус узлов">
+    <section class="relative w-full glass-card overflow-hidden schema-shell" aria-label="Схема яхты и статус узлов">
       <YachtSchema
         client:load
         nodes={schemaNodes}
-        totalHours={totalHours}
-        doneCount={doneCount}
-        totalCount={totalCount}
+        percent={report.percent}
+        totalHours={report.totalHours}
+        totalCount={report.nodeCount}
       />
+    </section>
+
+    <!-- БЛОК 2.1: Текущее состояние по категориям (T-PROGRESS-001) -->
+    <section class="mt-6 md:mt-8 glass-card p-4 md:p-6 state-card" aria-label="Прогресс восстановления по категориям">
+      <div class="state-head">
+        <h2 class="mono state-title accent-amber">Текущее состояние</h2>
+        <p class="mono state-total">
+          Общий прогресс: <b class="accent-cyan">{formatPercent(report.percent)}</b>
+          <span class="state-count"> · {report.nodeCount} {pluralizeNodes(report.nodeCount)}</span>
+        </p>
+      </div>
+
+      <div
+        class="progress-track"
+        role="progressbar"
+        aria-label="Общий прогресс восстановления"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-valuenow={report.percent ?? 0}
+        aria-valuetext={formatPercent(report.percent)}
+      >
+        <div class="progress-fill" style={`width: ${Math.min(100, report.percent ?? 0)}%`}></div>
+      </div>
+
+      <p class="frames-count mono">
+        Шпангоуты: <b class="accent-cyan">{report.frames.done} / {report.frames.total}</b> готово
+      </p>
+
+      <ul class="category-list">
+        {report.categories.map((category) => (
+          <li class="category-row">
+            <div class="category-meta">
+              <span class="mono category-name">{category.title}</span>
+              <span class="mono category-nums">{category.nodeCount} узл.</span>
+              <span class="mono category-percent accent-cyan">{formatPercent(category.percent)}</span>
+            </div>
+            <div
+              class="progress-track progress-track--sm"
+              role="progressbar"
+              aria-label={`Прогресс категории «${category.title}»`}
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow={category.percent}
+              aria-valuetext={formatPercent(category.percent)}
+            >
+              <div class="progress-fill" style={`width: ${Math.min(100, category.percent)}%`}></div>
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      <p class="formula-hint">
+        Готовность = Σ(вес категории × прогресс категории) / Σ(вес категории); прогресс категории и узла — взвешенные суммы по стадиям (ревью · демонтаж · изготовление · установка).
+      </p>
     </section>
 
     <!-- БЛОК 3: СОБЫТИЯ -->
@@ -74,6 +126,64 @@ const schemaNodes = nodes.map((n) => ({
   .schema-shell {
     min-height: 280px;
   }
+  .state-card { margin-bottom: 0; }
+  .state-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.5rem 1rem;
+    margin-bottom: 1rem;
+  }
+  .state-title { font-size: clamp(1rem, 2.5vw, 1.25rem); }
+  .state-total { font-size: 0.82rem; color: var(--muted); }
+  .state-count { color: var(--muted); }
+  .progress-track {
+    width: 100%;
+    height: 10px;
+    border-radius: 9999px;
+    background: rgba(26, 42, 66, 0.85);
+    border: 1px solid rgba(232, 220, 196, 0.12);
+    overflow: hidden;
+  }
+  .progress-track--sm { height: 6px; }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, rgba(34, 211, 238, 0.75), var(--color-accent-amber));
+    border-radius: 9999px;
+    transition: width .3s ease;
+  }
+  .frames-count {
+    margin-top: 0.85rem;
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+  .category-list {
+    list-style: none;
+    padding: 0;
+    margin: 1.25rem 0 0;
+    display: grid;
+    gap: 0.9rem;
+  }
+  .category-meta {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 0.5rem;
+    align-items: baseline;
+    margin-bottom: 0.35rem;
+    font-size: 0.78rem;
+  }
+  .category-name { color: #f3ead8; font-weight: 700; }
+  .category-nums,
+  .category-percent { white-space: nowrap; }
+  .category-nums { color: var(--muted); font-size: 0.72rem; }
+  .category-percent { font-size: 0.82rem; font-weight: 700; }
+  .formula-hint {
+    margin-top: 1.25rem;
+    font-size: 0.72rem;
+    color: var(--muted);
+    line-height: 1.6;
+  }
   .event-row {
     display: grid;
     grid-template-columns: auto auto 1fr;
@@ -90,5 +200,6 @@ const schemaNodes = nodes.map((n) => ({
     .schema-shell {
       aspect-ratio: 16 / 9;
     }
+    .category-meta { font-size: 0.85rem; }
   }
 </style>

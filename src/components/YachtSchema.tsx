@@ -1,17 +1,19 @@
 import { useState } from 'react';
+import { formatPercent, pluralizeNodes } from '../utils/progress';
 
 type Node = {
   id: string;
   title: string;
   status: 'not_started' | 'in_progress' | 'done';
-  position: { x: number; y: number };
+  progress?: number;
+  position?: { x: number; y: number };
   hours?: number;
 };
 
 type YachtSchemaProps = {
   nodes: Node[];
+  percent: number | null;
   totalHours: number;
-  doneCount: number;
   totalCount: number;
 };
 
@@ -33,10 +35,14 @@ const statusBadgeClasses: Record<Node['status'], string> = {
   done: 'bg-emerald-500/20 text-emerald-400',
 };
 
-export default function YachtSchema({ nodes, totalHours, doneCount, totalCount }: YachtSchemaProps) {
+export default function YachtSchema({ nodes, percent, totalHours, totalCount }: YachtSchemaProps) {
   const [activeNode, setActiveNode] = useState<Node | null>(null);
   const hasNodes = totalCount > 0;
-  const progress = hasNodes ? Math.round((doneCount / totalCount) * 100) : null;
+  const progressLabel = formatPercent(percent);
+  // Маркеры только для узлов с валидными координатами в viewBox 0 0 100 60
+  const positionedNodes = nodes.filter(
+    (n) => n.position && n.position.x >= 0 && n.position.x <= 100 && n.position.y >= 0 && n.position.y <= 60,
+  );
   const base = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
   const yachtImage = `${base}/images/full_n_hull.svg`;
 
@@ -47,10 +53,10 @@ export default function YachtSchema({ nodes, totalHours, doneCount, totalCount }
         <div className="absolute top-2 left-2 md:top-6 md:left-6 glass-card p-2 md:p-4 z-10 max-w-[180px] md:max-w-none">
           <h3 className="mono text-[10px] md:text-sm accent-amber font-bold">МОРЯНА / АЛЬКОР</h3>
           <p className="text-[10px] md:text-xs text-slate-400 mt-1">
-            Готовность: <span className="accent-cyan font-bold">{progress === null ? 'n/a' : `${progress}%`}</span>
+            Готовность: <span className="accent-cyan font-bold">{progressLabel}</span>
           </p>
           <p className="text-[10px] md:text-xs text-slate-400">
-            {hasNodes ? `${totalCount} узлов · ${totalHours} ч` : 'n/a'}
+            {hasNodes ? `${totalCount} ${pluralizeNodes(totalCount)} · ${totalHours} ч` : 'n/a'}
           </p>
         </div>
 
@@ -77,9 +83,11 @@ export default function YachtSchema({ nodes, totalHours, doneCount, totalCount }
           />
 
           {/* Маркеры узлов */}
-          {nodes.map((node) => {
+          {positionedNodes.map((node) => {
             const color = statusColors[node.status];
             const isActive = activeNode?.id === node.id;
+            const x = node.position!.x;
+            const y = node.position!.y;
             return (
               <g
                 key={node.id}
@@ -97,11 +105,11 @@ export default function YachtSchema({ nodes, totalHours, doneCount, totalCount }
                 aria-pressed={isActive}
               >
                 {/* Hit-area */}
-                <circle cx={node.position.x} cy={node.position.y} r="5" fill="transparent" />
+                <circle cx={x} cy={y} r="5" fill="transparent" />
                 {/* Glow ring */}
                 <circle
-                  cx={node.position.x}
-                  cy={node.position.y}
+                  cx={x}
+                  cy={y}
                   r={isActive ? 2.8 : 2.2}
                   fill="rgba(10,22,40,0.35)"
                   stroke={color}
@@ -110,8 +118,8 @@ export default function YachtSchema({ nodes, totalHours, doneCount, totalCount }
                 />
                 {/* Визуальный маркер */}
                 <circle
-                  cx={node.position.x}
-                  cy={node.position.y}
+                  cx={x}
+                  cy={y}
                   r={isActive ? 1.7 : 1.4}
                   fill={color}
                   style={{ filter: `drop-shadow(0 0 2px ${color})` }}
@@ -139,6 +147,11 @@ export default function YachtSchema({ nodes, totalHours, doneCount, totalCount }
             <span className={`text-xs px-2 py-1 rounded-full mt-2 inline-block ${statusBadgeClasses[activeNode.status]}`}>
               {statusLabels[activeNode.status]}
             </span>
+            {typeof activeNode.progress === 'number' && (
+              <p className="text-xs text-slate-400 mt-2">
+                Прогресс: <span className="accent-cyan font-bold">{formatPercent(activeNode.progress)}</span>
+              </p>
+            )}
             {typeof activeNode.hours === 'number' && (
               <p className="text-xs text-slate-400 mt-2">{activeNode.hours} часов</p>
             )}
@@ -159,6 +172,11 @@ export default function YachtSchema({ nodes, totalHours, doneCount, totalCount }
                 <span className={`text-[11px] px-2 py-1 rounded-full inline-block ${statusBadgeClasses[activeNode.status]}`}>
                   {statusLabels[activeNode.status]}
                 </span>
+                {typeof activeNode.progress === 'number' && (
+                  <span className="text-[11px] text-slate-400">
+                    Прогресс: <b className="accent-cyan">{formatPercent(activeNode.progress)}</b>
+                  </span>
+                )}
                 {typeof activeNode.hours === 'number' && (
                   <span className="text-[11px] text-slate-400">{activeNode.hours} часов</span>
                 )}

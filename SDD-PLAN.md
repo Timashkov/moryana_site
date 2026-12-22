@@ -1,6 +1,8 @@
 
 Сгенерируй код согласно спецификации. Стиль и базовые компоненты уже существуют — используй их, не переписывай.
 
+> **Актуально для прогресса:** расчёт готовности, поля `nodes`, метрики и маркеры в этом документе частично устарели и заменены спецификацией `docs/tasks/T-PROGRESS-001-weighted-model.md` (трёхуровневая модель «стадии → узлы → категории», 61 шпангоут, 4 категории). При расхождении приоритет у `T-PROGRESS-001`.
+
 ---
 
 ## 1. Контекст
@@ -115,15 +117,15 @@
 **Содержание:**
 - Заголовок: **«МОРЯНА / АЛЬКОР»**
   - Классы: `mono text-xs md:text-sm accent-amber font-bold`
-- Метрики:
-  - `Готовность: 37%` — классы: `text-xs text-slate-400 mt-1`, цифра `37%` — `accent-cyan font-bold`
-  - `8 узлов · 120 ч` — классы: `text-xs text-slate-400`
+- Метрики (значения ниже — иллюстрация из старой спеки; фактические числа считаются из контента по `T-PROGRESS-001`):
+  - `Готовность: X%` — классы: `text-xs text-slate-400 mt-1`, цифра — `accent-cyan font-bold`
+  - `N узлов · M ч` — классы: `text-xs text-slate-400`
 
-**Данные:**
-- Берутся из content collection `nodes`:
-  - `Готовность %` = (кол-во узлов со статусом `done` / общее кол-во узлов) × 100
-  - `8 узлов` = общее кол-во узлов в коллекции
-  - `120 ч` = сумма поля `hours` по всем узлам
+**Данные (заменено `T-PROGRESS-001`, старая формула `done / total` устарела):**
+- Берутся из content collection `nodes` через `src/utils/progress.ts`:
+  - `Готовность %` = `Σ(category.weight × categoryProgress) / Σ(category.weight)`, где прогресс категории и узла — взвешенные суммы по `stages`
+  - Количество узлов = число записей в коллекции (61 шпангоут + элементы корпуса + заглушки)
+  - Часы (если заполнены) = сумма поля `hours` по всем узлам; при пустой коллекции — `n/a`
 
 **Стиль:**
 - Обёртка: `glass-card p-3 md:p-4` (вложенная стеклянная панель)
@@ -141,7 +143,7 @@
   - Паруса (упрощённо):
     - Грот: `<path d="M50 12 L70 38 L50 38 Z" fill="none" stroke="#e8dcc4" strokeWidth="0.5" />`
     - Стаксель: `<path d="M50 15 L32 38 L50 38 Z" fill="none" stroke="#e8dcc4" strokeWidth="0.5" />`
-- 8 кликабельных маркеров узлов (координаты примерные, уточнить по реальному чертежу):
+- Маркеры узлов: **шпангоуты пока не маркируются** (нужны реальные координаты на чертеже); рендерятся только узлы с валидной `position` внутри `viewBox="0 0 100 60"`. Таблица ниже — устаревший иллюстративный пример (не использовать):
 
 | Узел | x | y | Статус (пример) |
 |------|---|---|-----------------|
@@ -258,15 +260,22 @@
 
 ### 6.1. Collection `nodes`
 
-**Путь:** `src/content/nodes/*.md`
+**Путь:** `src/content/nodes/*.md` (актуальная схема — `src/content.config.ts`, спецификация — `T-PROGRESS-001`)
 
-**Поля (из схемы):**
+**Поля:**
 ```typescript
 {
   title: string;
-  status: 'not_started' | 'in_progress' | 'done';
-  category: string;
-  position: { x: number; y: number };
+  slug?: string;                 // по умолчанию id файла
+  category: 'hull' | 'interior' | 'equipment' | 'rigging';
+  weight: number;                // default 1
+  stages: Array<{                // статус узла выводится из стадий
+    name: string;
+    weight: number;
+    status: 'not_started' | 'in_progress' | 'done';
+    progress?: number;           // 0..1 для in_progress (default 0.5)
+  }>;
+  position?: { x: number; y: number }; // 0..100 × 0..60, только при реальных координатах
   cost?: number;
   hours?: number;
   dateStarted?: Date;
@@ -278,10 +287,9 @@
 ```
 
 **Использование на главной:**
-- Подсчёт метрик для [A] (готовность %, кол-во узлов, часы)
-- Рендер маркеров на схеме [B]
+- Расчёт готовности через `src/utils/progress.ts` для [A] и блока категорий
+- Рендер маркеров на схеме [B] только для узлов с `position`
 - Данные для панели деталей [C] при клике
-- Источник событий для блока 3 (если есть `dateFinished`)
 
 ### 6.2. Collection `blog`
 
@@ -311,12 +319,13 @@ interface YachtSchemaProps {
   nodes: Array<{
     id: string;
     title: string;
-    status: 'not_started' | 'in_progress' | 'done';
-    position: { x: number; y: number };
+    status: 'not_started' | 'in_progress' | 'done'; // вычислен из stages
+    progress: number;                               // 0..100, из расчёта узла
+    position?: { x: number; y: number };
     hours?: number;
   }>;
+  percent: number | null;         // общий взвешенный прогресс (null при пустой коллекции)
   totalHours: number;
-  doneCount: number;
   totalCount: number;
 }
 ```
@@ -390,15 +399,16 @@ const [activeNode, setActiveNode] = useState<Node | null>(null);
 import BaseLayout from '../layouts/BaseLayout.astro';
 import YachtSchema from '../components/YachtSchema.tsx';
 import { getCollection } from 'astro:content';
+import { calculateProgress } from '../utils/progress';
 
-const nodes = await getCollection('nodes');
+const nodes = await getCollection('nodes', () => true).catch(() => []);
 const blogPosts = await getCollection('blog');
 
-// Подсчёт метрик
-const doneCount = nodes.filter(n => n.data.status === 'done').length;
+// Взвешенный прогресс «стадии → узлы → категории» (T-PROGRESS-001)
+const progressReport = calculateProgress(nodes);
 const totalCount = nodes.length;
 const totalHours = nodes.reduce((sum, n) => sum + (n.data.hours || 0), 0);
-const progress = totalCount ? Math.round((doneCount / totalCount) * 100) : 0;
+const progress = progressReport.percent;
 
 // Последние события (3 шт)
 const events = [
@@ -431,7 +441,7 @@ const schemaNodes = nodes.map(n => ({
       client:load
       nodes={schemaNodes}
       totalHours={totalHours}
-      doneCount={doneCount}
+      percent={progress}
       totalCount={totalCount}
     />
   </section>
@@ -485,9 +495,9 @@ const statusLabels = {
   done: 'ГОТОВО',
 };
 
-export default function YachtSchema({ nodes, totalHours, doneCount, totalCount }: YachtSchemaProps) {
+export default function YachtSchema({ nodes, percent, totalHours, totalCount }: YachtSchemaProps) {
   const [activeNode, setActiveNode] = useState<Node | null>(null);
-  const progress = totalCount ? Math.round((doneCount / totalCount) * 100) : 0;
+  const progress = percent;
 
   return (
     <>

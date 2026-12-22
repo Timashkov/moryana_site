@@ -2,7 +2,7 @@
 
 - Status: `todo`
 - Date: 2026-12-22
-- Зависимости: T-STATE-001, T-TASKS-001 (теги агрегируют задачи)
+- Зависимости: T-PROGRESS-001, T-TASKS-001 (теги агрегируют задачи)
 - Связано: `moryana-vk-gallery-no-hosting.md` (будущие `galleries`)
 
 ## Цель
