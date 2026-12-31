@@ -91,8 +91,11 @@ export const CATEGORY_WEIGHTS: Record<NodeCategory, number> = {
   rigging: 1.0,
 };
 
-/** Известное общее число шпангоутов «Моряны» (T-PROGRESS-001). */
-export const TOTAL_FRAMES = 61;
+/**
+ * Общее число шпангоутов «Моряны» по чертежу: №-5…№0…№56 (итого 62).
+ * №0 — таранная переборка. Нумерация по чертежу (владелец, 2026-12-25).
+ */
+export const TOTAL_FRAMES = 62;
 
 const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
 
@@ -198,7 +201,7 @@ export function calculateProgress(entries: ProgressNodeInput[]): ProgressReport 
     categories.map((c) => ({ weight: c.weight, nodes: nodesByCategory(c.key) })),
   );
 
-  const frameNodes = nodes.filter((n) => /^frames-\d+$/.test(n.id));
+  const frameNodes = nodes.filter((n) => /^frames-\d+$/.test(n.id) || /^frame-(0|m\d+)$/.test(n.id));
 
   return {
     percent: entries.length > 0 ? toPercent(totalFraction) : null,

@@ -1,50 +1,32 @@
 # План (SDD snapshot)
 
-## Базовый план
-- Источник: `../SDD-PLAN.md` и `../../megaplan.md` (полная спека, TASK-001…013).
-- Статусы в базовом плане обновляются при закрытии задач.
+## Базовые документы
+- Долгосрочный бэклог: `docs/backlog.md` (сквозная нумерация `#001…`, порядок можно переставлять).
+- Исторический roadmap: `../SDD-PLAN.md` и `../../megaplan.md` (частично устарели; при расхождении приоритет у актуальных спек в `docs/tasks/`).
 
-## Активные задачи
+## Текущий срез (2026-12-25)
 
-| ID | Задача | Статус | Связь с megaplan |
+| ID | Задача | Статус | Связь |
 |---|---|---|---|
-| D-001 | Приблизить UI к примерам из `examples/` | in_progress | P-018 |
-| T-NODES-001 | Страницы `/nodes/[slug]` + 8 узлов в контенте | done (code) | TASK-010 |
-| T-DEPLOY-001 | GitHub Pages + Яндекс Метрика + CI | done (code), ждёт действий владельца | TASK-011, ADR-005/006 |
-| T-PROGRESS-001 | Взвешенная модель прогресса «стадии → узлы → категории» (61 шпангоут) | done (code) | new, блокирует T-TASKS-001 |
-| T-STATE-001 | Снимок текущего состояния (старая модель) | deprecated | заменена T-PROGRESS-001 |
-| T-TASKS-001 | Простой трекер задач `/tasks/` | todo | new, зависит от T-PROGRESS-001 |
-| T-TAGS-001 | Сквозные теги: схема ↔ статьи ↔ фото ↔ задачи | todo | new, зависит от T-TASKS-001 |
+| #001 | Честные данные состояния + трекер `/tasks/` + лента обновлений на главной | done (code), ожид. браузерная QA | `docs/tasks/001-data-and-tracker.md`, `docs/history/001-data-and-tracker.md` |
+| #002 | Переезд на `https://moryana-yacht.ru/` | done (code), ждёт DNS/Pages у владельца | `docs/tasks/002-domain-migration.md`, `docs/history/002-domain-migration.md` |
+| D-001 | Приблизить UI к примерам из `examples/` | in_progress | legacy, визуальная QA |
 
-## Т-DEPLOY-001 — что сделано
-- `astro.config.mjs`: `base=/moryana_site/`, `site=https://timashkov.github.io` (переопределяются `ASTRO_BASE` / `SITE_URL`).
-- `src/components/YandexMetrika.astro`: prod-only, ID из `PUBLIC_YANDEX_METRIKA_ID`; без ID билд идёт без скрипта.
-- `.github/workflows/deploy.yml`: build (node 20, npm ci) → deploy-pages. Base/URL из repo variables, ID из secret `YANDEX_METRIKA_ID`.
-- Dockerfile прокидывает `YANDEX_METRIKA_ID` → `PUBLIC_YANDEX_METRIKA_ID`.
-- README: раздел «Публикация на GitHub Pages».
+## Что сделано в #001
+- Шпангоуты приведены к 61 (№1…№61), удалён лишний `frames-62`, исправлены №0/отрицательные; `done` только у №46–54,56; №44 «склеен, не заменён»; `frames-01` не `done`. Счётчик: **10 / 61**, общий прогресс **3,8%**.
+- `rubrails.md`: 2 бруса (лев/прав, >12 м), кормовые фрагменты до миделя заменены/закреплены, носовые — впереди.
+- Добавлен трекер: коллекция `tasks`, `/tasks/`, 3 стартовые задачи по подтверждённым фактам, «Работы сейчас» + «Последние обновления» на главной, пункт «Задачи» в header, блок «Задачи узла» на страницах узлов.
+- Сборка: `./scripts/build.sh` OK, 79 страниц, `/tasks/` в sitemap, `frames-62` отсутствует.
 
-## Действия владельца (после merge в main)
-1. Сделать репо публичным (если ещё нет).
-2. Settings → Pages → Source: GitHub Actions.
-3. (Опционально) secret `YANDEX_METRIKA_ID`.
-4. Merge PR в `main` → workflow деплоит на `https://timashkov.github.io/moryana_site/`.
+## Что сделано в #002
+- Дефолты сборки переключены на кастомный домен: `ASTRO_BASE=/`, `SITE_URL=https://moryana-yacht.ru` (`astro.config.mjs`, `.github/workflows/deploy.yml`, `Dockerfile`, `src/env.d.ts`).
+- Добавлен `public/CNAME` (`moryana-yacht.ru`), обновлён `public/robots.txt` (sitemap на канонический домен), обновлён `README.md`.
+- В `src/pages/404.astro` добавлен client-side redirect для legacy URL `/moryana_site/*` → корень (GitHub сохраняет префикс пути при редиректе на custom domain).
+- Сборка: `./scripts/build.sh` OK, 80 страниц; canonical/sitemap/внутренние ссылки в `dist/` указывают на `https://moryana-yacht.ru` без `/moryana_site/`.
 
-## Новые задачи (2026-12-22)
-Спеки: `docs/tasks/T-PROGRESS-001-weighted-model.md`, `docs/tasks/T-TASKS-001-work-tracker.md`, `docs/tasks/T-TAGS-001-cross-links.md`.
+## Ограничения / решения
+- Канонический домен: `https://moryana-yacht.ru/` (код/конфиг готовы; фактический переезд ждёт DNS в nic.ru и включения Custom domain + HTTPS в GitHub Pages).
+- Политика контента: сайт = состояние + знакомство; полные материалы остаются в VK/Дзен по ссылкам; медиа-хранилище не арендуем.
 
-- **T-PROGRESS-001** — взвешенная модель «стадии → узлы → категории» по требованиям из `temp`: 61 шпангоут + элементы корпуса, 4 категории (Корпус, Внутренняя отделка, Оборудование, Такелаж), `src/utils/progress.ts`, вывод общего и по-категорийного прогресса на главной. Заменяет deprecated T-STATE-001.
-- **T-TASKS-001** — коллекция `tasks` в markdown, страница `/tasks/` по статусам, лента «Последние обновления» на главной, пункт «Задачи» в header.
-- **T-TAGS-001** — канонические теги + алиасы, `/tags/` и `/tags/[slug]/` (схема + статьи + фото + задачи), теги-ссылки на страницах узлов и статей.
-
-## Следующие шаги
-- T-PROGRESS-001: схема `nodes` со `stages`, 61 шпангоут + узлы корпуса + 3 заглушки, `src/utils/progress.ts`, блок категорий на главной.
-- T-TASKS-001: после прогресс-модели — коллекция задач и `/tasks/`.
-- T-TAGS-001: после трекера — страницы тегов и подсветка схемы.
-- Визуальная QA главной и страниц узлов (браузер, 320/375/768/1440) — D-001.
-- Прогнать Lighthouse (Mobile > 85, A11y > 90) — TASK-012.
-- T-SVG-001: координаты/маркеры на реальной схеме (нужен чертёж/фото от владельца); маркеры шпангоутов не выводятся до получения координат.
-- TASK-006: 360° тур (`/tour` — заглушка); TASK-007/008/009: detail-страницы сравнений, материалов, блога.
-
-## Примечания
-- Референсы: `../examples/` (в репо отсутствует, есть `public/images/`).
-- Ограничение: среда/модель не рендерит изображения визуально — соответствие референсу требует визуальной проверки пользователем.
+## Следующий шаг
+Владелец: применить DNS/Pages по `docs/tasks/002-domain-migration.md`, подтвердить доступность `https://moryana-yacht.ru/`. После этого брать **#003** (поисковые консоли и чистка индекса) и затем #030; не смешивать задачи.

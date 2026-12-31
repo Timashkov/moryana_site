@@ -3,6 +3,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import { getCollection, render } from 'astro:content';
 import { withBase } from '../../utils/paths';
 import { calculateNodeProgress, deriveNodeStatus, formatPercent, toPercent } from '../../utils/progress';
+import { toTaskView, sortTasks, TASK_STATUS_LABELS, TASK_STATUS_BADGE } from '../../utils/tasks';
 
 export async function getStaticPaths() {
   const nodes = await getCollection('nodes', () => true).catch(() => []);
@@ -17,6 +18,10 @@ const { Content } = await render(node);
 const { title, category, stages, hours, cost, dateStarted, dateFinished, tags, relatedArticle, coverImage } = node.data;
 const status = deriveNodeStatus({ stages });
 const progress = toPercent(calculateNodeProgress({ stages }));
+
+const allTasks = await getCollection('tasks', () => true).catch(() => []);
+const nodeSlug = node.data.slug ?? node.id;
+const nodeTasks = sortTasks(allTasks.map(toTaskView).filter((t) => t.node === nodeSlug || t.node === node.id));
 
 const statusLabels: Record<string, string> = {
   not_started: 'НЕ НАЧАТО',
@@ -94,6 +99,25 @@ const formatDate = (d?: Date) =>
         Читать статью о работе →
       </a>
     )}
+
+    <section class="tasks-card glass-card" aria-label="Задачи узла">
+      <div class="tasks-card-head">
+        <h2 class="mono stages-title">Задачи узла</h2>
+        <a class="mono tasks-all-link" href={withBase('/tasks/')}>Все задачи →</a>
+      </div>
+      {nodeTasks.length > 0 ? (
+        <ul class="node-task-list">
+          {nodeTasks.map((task) => (
+            <li class="node-task-item">
+              <span class={`stage-status ${TASK_STATUS_BADGE[task.status]}`}>{TASK_STATUS_LABELS[task.status]}</span>
+              <span class="node-task-title">{task.title}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p class="node-task-empty">Для этого узла задач пока нет. Общий план — в <a href={withBase('/tasks/')}>трекере работ</a>.</p>
+      )}
+    </section>
   </article>
 </BaseLayout>
 
@@ -157,4 +181,13 @@ const formatDate = (d?: Date) =>
   .prose-card :global(p), .prose-card :global(li) { color: #c4d1db; line-height: 1.75; }
   .prose-card :global(a) { color: var(--color-accent-cyan); }
   .related-link { display: inline-block; margin-top: 1.5rem; text-decoration: none; }
+  .tasks-card { padding: 1rem 1.25rem; margin-top: 1.5rem; }
+  .tasks-card-head { display:flex; justify-content:space-between; gap:1rem; align-items:baseline; margin-bottom:.75rem; flex-wrap:wrap; }
+  .tasks-all-link { font-size:.72rem; color: var(--color-accent-cyan); text-decoration:none; min-height:44px; display:inline-flex; align-items:center; }
+  .tasks-all-link:hover { text-decoration: underline; }
+  .node-task-list { list-style:none; padding:0; margin:0; display:grid; gap:.65rem; }
+  .node-task-item { display:flex; gap:.75rem; align-items:flex-start; font-size:.85rem; color:#d7e2ea; }
+  .node-task-title { line-height:1.6; }
+  .node-task-empty { margin:0; color:var(--muted); font-size:.85rem; line-height:1.7; }
+  .node-task-empty a { color: var(--color-accent-cyan); }
 </style>

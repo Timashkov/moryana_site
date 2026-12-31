@@ -5,19 +5,19 @@ weight: 3
 stages:
   - name: Ревью/обследование
     weight: 1
-    status: done
+    status: not_started
   - name: Демонтаж/подготовка
     weight: 2
-    status: done
+    status: not_started
   - name: Изготовление/ремонт
     weight: 5
-    status: done
+    status: not_started
   - name: Установка
     weight: 2
-    status: done
+    status: not_started
 tags: [шпангоуты, корпус]
 ---
 
 # Шпангоут №1
 
-Шпангоут корпуса «Моряны» (всего 61). По данным статей заменён 1 шпангоут из 61; конкретный номер уточняется владельцем. Источник: https://dzen.ru/a/aWaTKiZwdxjFu-1w, https://dzen.ru/a/aoIjeyvIH18xAOYH
+Шпангоут корпуса «Моряны» (нумерация по чертежу, всего 62: №-5…№0…№56). Стадии не подтверждены фактом замены (снимок 2026-12-24). Заменены №46–54, 56; №44 склеен, не заменён. Нумерация по чертежу: №-5…№0…№56.

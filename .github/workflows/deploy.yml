@@ -31,9 +31,9 @@ jobs:
 
       - name: Build
         env:
-          # Project pages live under /<repo>/. Override via repository variables if needed.
-          ASTRO_BASE: ${{ vars.ASTRO_BASE || '/moryana_site/' }}
-          SITE_URL: ${{ vars.SITE_URL || 'https://timashkov.github.io' }}
+          # Custom domain serves from root. Override via repository variables if needed.
+          ASTRO_BASE: ${{ vars.ASTRO_BASE || '/' }}
+          SITE_URL: ${{ vars.SITE_URL || 'https://moryana-yacht.ru' }}
           PUBLIC_YANDEX_METRIKA_ID: ${{ secrets.YANDEX_METRIKA_ID }}
         run: npm run build
 

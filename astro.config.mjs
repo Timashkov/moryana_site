@@ -3,12 +3,12 @@ import react from '@astrojs/react';
 import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
 
-// Project pages live under /<repo>/; override with ASTRO_BASE for custom domains.
-const base = process.env.ASTRO_BASE || '/moryana_site/';
+// Custom domain serves from root. Override with ASTRO_BASE/SITE_URL for other targets.
+const base = process.env.ASTRO_BASE || '/';
 
 export default defineConfig({
   output: 'static',
-  site: process.env.SITE_URL || 'https://timashkov.github.io',
+  site: process.env.SITE_URL || 'https://moryana-yacht.ru',
   base,
   integrations: [react(), sitemap()],
   vite: {

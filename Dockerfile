@@ -10,8 +10,8 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 ARG YANDEX_METRIKA_ID=""
-ARG ASTRO_BASE="/moryana_site/"
-ARG SITE_URL="https://timashkov.github.io"
+ARG ASTRO_BASE="/"
+ARG SITE_URL="https://moryana-yacht.ru"
 ENV YANDEX_METRIKA_ID=${YANDEX_METRIKA_ID}
 ENV PUBLIC_YANDEX_METRIKA_ID=${YANDEX_METRIKA_ID}
 ENV ASTRO_BASE=${ASTRO_BASE}

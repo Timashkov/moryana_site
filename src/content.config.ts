@@ -32,6 +32,23 @@ const nodes = defineCollection({
   }),
 });
 
+const tasks = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/tasks' }),
+  schema: z.object({
+    title: z.string().min(1),
+    slug: z.string().regex(/^[a-z0-9-]+$/).optional(),
+    status: z.enum(['todo', 'in_progress', 'blocked', 'done']),
+    priority: z.enum(['low', 'medium', 'high']).default('medium'),
+    node: z.string().optional(),
+    tags: z.array(z.string()).default([]),
+    hours: z.number().nonnegative().optional(),
+    dueDate: z.coerce.date().optional(),
+    completedAt: z.coerce.date().optional(),
+    summary: z.string().max(300),
+    sourceUrl: z.string().url().optional(),
+  }),
+});
+
 const comparisons = defineCollection({
   loader: glob({ pattern: '**/*.md', base: './src/content/comparisons' }),
   schema: z.object({
@@ -113,4 +130,4 @@ const articles = defineCollection({
 });
 
 
-export const collections = { nodes, articles, comparisons, tourPoints, materials, blog };
+export const collections = { nodes, tasks, articles, comparisons, tourPoints, materials, blog };
