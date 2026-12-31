@@ -1,0 +1,157 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getCollection } from 'astro:content';
+import { withBase } from '../../utils/paths';
+import {
+  TASK_STATUS_LABELS,
+  TASK_STATUS_BADGE,
+  PRIORITY_LABELS,
+  PRIORITY_COLOR,
+  toTaskView,
+  sortTasks,
+  groupByStatus,
+  taskCounts,
+  formatDateRu,
+  type TaskStatus,
+} from '../../utils/tasks';
+
+const raw = await getCollection('tasks', () => true).catch(() => []);
+const tasks = sortTasks(raw.map(toTaskView));
+const groups = groupByStatus(tasks);
+const counts = taskCounts(tasks);
+const percent = counts.total > 0 ? Math.round((counts.done / counts.total) * 1000) / 10 : null;
+const snapshotDate = formatDateRu(new Date());
+
+const sectionOrder: TaskStatus[] = ['in_progress', 'blocked', 'todo', 'done'];
+
+const nodeEntries = await getCollection('nodes', () => true).catch(() => []);
+const nodeTitle = new Map(nodeEntries.map((n) => [n.id, n.data.title]));
+---
+<BaseLayout title="Трекер работ — Моряна" description="Публичный план реставрации яхты «Моряна»: что сделано, что в работе и что запланировано.">
+  <div class="page-wrap">
+    <nav class="mono breadcrumbs" aria-label="Навигация">
+      <a href={withBase('/')}>Главная</a>
+      <span aria-hidden="true">/</span>
+      <span class="current">Задачи</span>
+    </nav>
+
+    <header class="hero">
+      <h1 class="mono page-title accent-amber">Трекер работ</h1>
+      <p class="lead">Публичный план реставрации «Моряны»: что сделано, что в работе и что запланировано. Факты фиксируются по работам в цеху; подробные отчёты — в VK и Дзене по ссылкам.</p>
+    </header>
+
+    <section class="glass-card summary" aria-label="Сводка по задачам">
+      <div class="summary-head">
+        <h2 class="mono summary-title">Сводка</h2>
+        <p class="mono summary-date">Обновлено: <span class="accent-cyan">{snapshotDate}</span></p>
+      </div>
+      <div class="stats">
+        <div class="stat"><span class="stat-num accent-cyan">{counts.done}</span><span class="stat-label">готово</span></div>
+        <div class="stat"><span class="stat-num accent-amber">{counts.in_progress}</span><span class="stat-label">в работе</span></div>
+        <div class="stat"><span class="stat-num" style="color:#f87171">{counts.blocked}</span><span class="stat-label">блокировано</span></div>
+        <div class="stat"><span class="stat-num">{counts.todo}</span><span class="stat-label">в плане</span></div>
+        <div class="stat"><span class="stat-num">{counts.total}</span><span class="stat-label">всего</span></div>
+      </div>
+      <div class="progress-track" role="progressbar" aria-label="Доля завершённых задач" aria-valuemin="0" aria-valuemax="100" aria-valuenow={percent ?? 0} aria-valuetext={percent === null ? 'n/a' : `${percent}%`}>
+        <div class="progress-fill" style={`width:${Math.min(100, percent ?? 0)}%`}></div>
+      </div>
+      <p class="mono progress-label">Завершено: <b class="accent-cyan">{percent === null ? 'n/a' : `${percent}%`}</b> ({counts.done} из {counts.total})</p>
+    </section>
+
+    {counts.total === 0 ? (
+      <div class="glass-card empty">
+        <p class="empty-title mono accent-amber">Задачи ещё не заведены</p>
+        <p class="empty-text">Текущее состояние реставрации уже отражено на главной странице и в карточках узлов.</p>
+        <a class="btn-primary" href={withBase('/')}>На главную</a>
+      </div>
+    ) : (
+      sectionOrder.map((status) => {
+        const list = groups[status];
+        if (list.length === 0) return null;
+        return (
+          <section class="status-section" id={status} aria-labelledby={`h-${status}`}>
+            <div class="section-head">
+              <h2 id={`h-${status}`} class="mono section-title">
+                <span class="dot" style={`background:${status === 'done' ? '#10b981' : status === 'in_progress' ? '#f59e0b' : status === 'blocked' ? '#ef4444' : '#64748b'}`}></span>
+                {TASK_STATUS_LABELS[status]}
+              </h2>
+              <span class="mono section-count">{list.length}</span>
+            </div>
+            <ul class="task-list">
+              {list.map((task) => (
+                <li class="task-card glass-card" style={`--priority-color:${PRIORITY_COLOR[task.priority]}`}>
+                  <div class="task-main">
+                    <div class="task-top">
+                      <h3 class="mono task-title">{task.title}</h3>
+                      <span class={`status-badge ${TASK_STATUS_BADGE[task.status]}`}>{TASK_STATUS_LABELS[task.status]}</span>
+                    </div>
+                    <p class="task-summary">{task.summary}</p>
+                    <div class="chips">
+                      {task.node && (
+                        <a class="chip chip-link mono" href={withBase(`/nodes/${task.node}/`)}>
+                          Узел: {nodeTitle.get(task.node) ?? task.node} →
+                        </a>
+                      )}
+                      <span class="chip mono">приоритет: {PRIORITY_LABELS[task.priority]}</span>
+                      {typeof task.hours === 'number' && <span class="chip mono">{task.hours} ч</span>}
+                      {task.dueDate && <span class="chip mono">срок: {formatDateRu(task.dueDate)}</span>}
+                      {task.completedAt && <span class="chip mono">выполнено: {formatDateRu(task.completedAt)}</span>}
+                      {task.sourceUrl && <a class="chip chip-link mono" href={task.sourceUrl} target="_blank" rel="noopener">Отчёт ↗</a>}
+                    </div>
+                    {task.tags.length > 0 && (
+                      <ul class="tags" aria-label="Теги">
+                        {task.tags.map((tag) => <li class="mono tag">#{tag}</li>)}
+                      </ul>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })
+    )}
+  </div>
+</BaseLayout>
+
+<style>
+  .page-wrap { width: min(100% - 2rem, 980px); margin-inline: auto; padding: 1rem 0 2.5rem; }
+  .breadcrumbs { display:flex; gap:.5rem; font-size:.8rem; color:var(--muted); margin-bottom:1.25rem; }
+  .breadcrumbs a { color: var(--color-accent-cyan); text-decoration:none; min-height:44px; display:inline-flex; align-items:center; }
+  .breadcrumbs a:hover { text-decoration: underline; }
+  .hero { margin-bottom: 1.25rem; }
+  .page-title { font-size: clamp(1.8rem, 5vw, 2.8rem); margin:0 0 .6rem; }
+  .lead { color:#c4d1db; line-height:1.75; max-width: 52rem; margin:0; }
+  .summary { padding: 1rem 1.25rem; margin-bottom: 1.5rem; }
+  .summary-head { display:flex; justify-content:space-between; gap:1rem; flex-wrap:wrap; align-items:baseline; margin-bottom:1rem; }
+  .summary-title { font-size:1rem; color:#f3ead8; }
+  .summary-date { font-size:.75rem; color:var(--muted); }
+  .stats { display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:.75rem; margin-bottom:1rem; }
+  .stat { padding:.75rem; border:1px solid rgba(232,220,196,0.08); border-radius:.75rem; background:rgba(10,22,40,0.35); }
+  .stat-num { display:block; font-family:var(--font-mono); font-size:1.4rem; font-weight:700; color:#f3ead8; }
+  .stat-label { font-size:.75rem; color:var(--muted); }
+  .progress-track { width:100%; height:10px; border-radius:9999px; background:rgba(26,42,66,.85); border:1px solid rgba(232,220,196,.12); overflow:hidden; }
+  .progress-fill { height:100%; background:linear-gradient(90deg, rgba(34,211,238,.75), var(--color-accent-amber)); border-radius:9999px; }
+  .progress-label { margin:.75rem 0 0; font-size:.78rem; color:var(--muted); }
+  .status-section { margin-top: 1.5rem; }
+  .section-head { display:flex; align-items:center; gap:.75rem; margin-bottom:.75rem; }
+  .section-title { font-size:1rem; color:#f3ead8; display:flex; align-items:center; gap:.6rem; margin:0; }
+  .dot { width:8px; height:8px; border-radius:999px; flex:0 0 auto; }
+  .section-count { font-size:.75rem; color:var(--muted); }
+  .task-list { list-style:none; padding:0; margin:0; display:grid; gap:.75rem; }
+  .task-card { padding:1rem 1rem 1rem 1.1rem; border-left:3px solid var(--priority-color, var(--color-accent-amber)); }
+  .task-top { display:flex; gap:.75rem; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; }
+  .task-title { margin:0; font-size:.95rem; color:#f5efe3; line-height:1.4; }
+  .status-badge { font-size:.68rem; padding:.25rem .6rem; border-radius:9999px; white-space:nowrap; }
+  .task-summary { margin:.6rem 0 0; color:#c4d1db; line-height:1.7; font-size:.92rem; }
+  .chips { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.85rem; }
+  .chip { font-size:.7rem; color:var(--muted); border:1px solid rgba(148,163,184,.22); border-radius:9999px; padding:.35rem .65rem; min-height:32px; display:inline-flex; align-items:center; }
+  .chip-link { color:var(--color-accent-cyan); text-decoration:none; min-height:44px; }
+  .chip-link:hover { text-decoration:underline; }
+  .tags { list-style:none; padding:0; margin:.75rem 0 0; display:flex; gap:.5rem; flex-wrap:wrap; }
+  .tag { font-size:.7rem; color:#aebbc7; }
+  .empty { padding:1.5rem; }
+  .empty-title { font-size:1.1rem; margin:0 0 .5rem; }
+  .empty-text { color:#c4d1db; margin:0 0 1rem; line-height:1.7; }
+  @media (min-width: 700px) { .stats { grid-template-columns: repeat(5, minmax(0,1fr)); } }
+</style>

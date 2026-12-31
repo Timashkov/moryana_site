@@ -4,6 +4,16 @@ import { withBase } from '../utils/paths';
 ---
 
 <BaseLayout title="404 — Моряна" description="Страница не найдена">
+  <script is:inline>
+    (function () {
+      var p = window.location.pathname;
+      var prefix = '/moryana_site';
+      if (p === prefix || p.indexOf(prefix + '/') === 0) {
+        var next = p.slice(prefix.length) || '/';
+        window.location.replace(next + window.location.search + window.location.hash);
+      }
+    })();
+  </script>
   <section class="notfound">
     <div class="container-shell inner">
       <p class="section-label">404</p>

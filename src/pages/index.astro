@@ -3,13 +3,17 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import YachtSchema from '../components/YachtSchema.tsx';
 import { getCollection } from 'astro:content';
 import { calculateProgress, formatPercent, pluralizeNodes } from '../utils/progress';
+import { collectEvents } from '../utils/events';
+import { toTaskView, sortTasks, TASK_STATUS_LABELS, TASK_STATUS_BADGE } from '../utils/tasks';
+import { withBase } from '../utils/paths';
 
 const nodes = await getCollection('nodes', () => true).catch(() => []);
 const report = calculateProgress(nodes);
 
-// События из контента отключены: в коллекциях нет реальных записей.
-// Лента вернётся, когда появятся посты (VK / Дзен).
-const events: Array<{ date: Date; text: string }> = [];
+const taskEntries = await getCollection('tasks', () => true).catch(() => []);
+const articleEntries = await getCollection('articles', () => true).catch(() => []);
+const activeTasks = sortTasks(taskEntries.map(toTaskView)).filter((t) => t.status === 'in_progress').slice(0, 3);
+const events = collectEvents(taskEntries, articleEntries, 3);
 
 const schemaNodes = report.nodes.map((n) => ({
   id: n.id,
@@ -20,8 +24,7 @@ const schemaNodes = report.nodes.map((n) => ({
   hours: n.hours,
 }));
 ---
-
-<BaseLayout title="Моряна — реставрация яхты">
+<BaseLayout title="Моряна — реставрация яхты" description="Текущее состояние реставрации деревянной яхты «Моряна» (Алькор): прогресс по узлам, план работ и ссылки на отчёты в VK и Дзене.">
   <div class="page-wrap">
     <!-- БЛОК 1: HERO -->
     <section class="py-8 md:py-12 mb-6 md:mb-8 text-center">
@@ -37,6 +40,7 @@ const schemaNodes = report.nodes.map((n) => ({
         percent={report.percent}
         totalHours={report.totalHours}
         totalCount={report.nodeCount}
+        activeTasksCount={taskEntries.filter((t) => t.data.status === 'in_progress').length}
       />
     </section>
 
@@ -64,6 +68,7 @@ const schemaNodes = report.nodes.map((n) => ({
 
       <p class="frames-count mono">
         Шпангоуты: <b class="accent-cyan">{report.frames.done} / {report.frames.total}</b> готово
+        <span class="snapshot-note">(снимок 24.12.2026, нумерация по чертежу №-5…№0…№56)</span>
       </p>
 
       <ul class="category-list">
@@ -94,9 +99,30 @@ const schemaNodes = report.nodes.map((n) => ({
       </p>
     </section>
 
-    <!-- БЛОК 3: СОБЫТИЯ -->
-    <section class="mt-8 md:mt-12">
-      <h2 class="mono text-sm text-slate-400 mb-4">Последние обновления</h2>
+    <!-- БЛОК 3: РАБОТЫ СЕЙЧАС / ОБНОВЛЕНИЯ -->
+    <section class="mt-8 md:mt-12 work-updates" aria-label="Работы и обновления">
+      <div class="work-head">
+        <h2 class="mono text-sm text-slate-400 mb-0">Работы сейчас</h2>
+        <a class="mono all-tasks-link" href={withBase('/tasks/')}>Все задачи →</a>
+      </div>
+
+      {activeTasks.length > 0 ? (
+        <ul class="work-list">
+          {activeTasks.map((task) => (
+            <li class="work-item">
+              <span class={`work-badge ${TASK_STATUS_BADGE[task.status]}`}>{TASK_STATUS_LABELS[task.status]}</span>
+              <span class="work-text">
+                {task.title}
+                {task.node && <a class="work-node" href={withBase(`/nodes/${task.node}/`)}>→ узел</a>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p class="text-sm text-slate-400 mt-3">Активных задач пока нет. План работ ведётся в <a class="accent-cyan" href={withBase('/tasks/')}>трекере</a>.</p>
+      )}
+
+      <h3 class="mono text-sm text-slate-400 mt-8 mb-4">Последние обновления</h3>
       {events.length > 0 ? (
         <ul class="space-y-2">
           {events.map((event) => (
@@ -105,12 +131,16 @@ const schemaNodes = report.nodes.map((n) => ({
                 {new Date(event.date).toLocaleDateString('ru-RU', { day: '2-digit', month: 'short' })}
               </span>
               <span class="event-sep">—</span>
-              <span>{event.text}</span>
+              {event.href ? (
+                <a class="event-link" href={event.href} target="_blank" rel="noopener">{event.text}</a>
+              ) : (
+                <span>{event.text}</span>
+              )}
             </li>
           ))}
         </ul>
       ) : (
-        <p class="text-sm text-slate-400">События появятся по мере работ. Следите за обновлениями в VK и Дзен.</p>
+        <p class="text-sm text-slate-400">Обновления появятся по мере работ. Подробная хроника — в <a class="accent-cyan" href="https://vk.ru/moryana_yacht" target="_blank" rel="noopener">VK</a> и <a class="accent-cyan" href="https://dzen.ru/moryana" target="_blank" rel="noopener">Дзене</a>.</p>
       )}
     </section>
   </div>
@@ -158,6 +188,7 @@ const schemaNodes = report.nodes.map((n) => ({
     font-size: 0.82rem;
     color: var(--muted);
   }
+  .snapshot-note { color: #7f93a8; font-size: 0.72rem; margin-left: .35rem; }
   .category-list {
     list-style: none;
     padding: 0;
@@ -184,6 +215,15 @@ const schemaNodes = report.nodes.map((n) => ({
     color: var(--muted);
     line-height: 1.6;
   }
+  .work-head { display:flex; justify-content:space-between; gap:1rem; align-items:center; margin-bottom: .75rem; flex-wrap:wrap; }
+  .all-tasks-link { font-size:.78rem; color: var(--color-accent-cyan); text-decoration:none; min-height:44px; display:inline-flex; align-items:center; }
+  .all-tasks-link:hover { text-decoration: underline; }
+  .work-list { list-style:none; padding:0; margin:0; display:grid; gap:.65rem; }
+  .work-item { display:flex; gap:.75rem; align-items:flex-start; }
+  .work-badge { font-size:.65rem; padding:.2rem .55rem; border-radius:9999px; white-space:nowrap; margin-top:.1rem; }
+  .work-text { color:#d7e2ea; font-size:.9rem; line-height:1.6; }
+  .work-node { color: var(--color-accent-cyan); text-decoration:none; margin-left:.4rem; font-size:.78rem; white-space:nowrap; }
+  .work-node:hover { text-decoration:underline; }
   .event-row {
     display: grid;
     grid-template-columns: auto auto 1fr;
@@ -195,6 +235,8 @@ const schemaNodes = report.nodes.map((n) => ({
     min-width: 3.5rem;
   }
   .event-sep { color: #94a3b8; }
+  .event-link { color: #d7e2ea; text-decoration: underline; text-decoration-color: rgba(34,211,238,.35); }
+  .event-link:hover { color: #fff; }
 
   @media (min-width: 768px) {
     .schema-shell {

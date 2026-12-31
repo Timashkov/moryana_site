@@ -2,7 +2,13 @@
 set -e
 
 # --network=host avoids intermittent DNS issues inside Docker build containers.
-docker build --network=host --target build -t moryana-site:build .
+# Optional env overrides: ASTRO_BASE, SITE_URL, YANDEX_METRIKA_ID
+docker build --network=host \
+  --target build \
+  ${ASTRO_BASE:+--build-arg ASTRO_BASE="$ASTRO_BASE"} \
+  ${SITE_URL:+--build-arg SITE_URL="$SITE_URL"} \
+  ${YANDEX_METRIKA_ID:+--build-arg YANDEX_METRIKA_ID="$YANDEX_METRIKA_ID"} \
+  -t moryana-site:build .
 
 CONTAINER=$(docker create moryana-site:build)
 rm -rf ./dist

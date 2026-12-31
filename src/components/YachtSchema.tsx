@@ -15,6 +15,7 @@ type YachtSchemaProps = {
   percent: number | null;
   totalHours: number;
   totalCount: number;
+  activeTasksCount?: number;
 };
 
 const statusColors: Record<Node['status'], string> = {
@@ -35,7 +36,7 @@ const statusBadgeClasses: Record<Node['status'], string> = {
   done: 'bg-emerald-500/20 text-emerald-400',
 };
 
-export default function YachtSchema({ nodes, percent, totalHours, totalCount }: YachtSchemaProps) {
+export default function YachtSchema({ nodes, percent, totalHours, totalCount, activeTasksCount = 0 }: YachtSchemaProps) {
   const [activeNode, setActiveNode] = useState<Node | null>(null);
   const hasNodes = totalCount > 0;
   const progressLabel = formatPercent(percent);
@@ -58,6 +59,11 @@ export default function YachtSchema({ nodes, percent, totalHours, totalCount }: 
           <p className="text-[10px] md:text-xs text-slate-400">
             {hasNodes ? `${totalCount} ${pluralizeNodes(totalCount)} · ${totalHours} ч` : 'n/a'}
           </p>
+          {activeTasksCount > 0 && (
+            <a href={`${base}/tasks/#in_progress`} className="text-[10px] md:text-xs accent-cyan mt-1 inline-block underline decoration-cyan-400/30 hover:decoration-cyan-400">
+              В работе: {activeTasksCount} {activeTasksCount === 1 ? 'задача' : activeTasksCount < 5 ? 'задачи' : 'задач'} →
+            </a>
+          )}
         </div>
 
         {/* [B] SVG СХЕМА */}
