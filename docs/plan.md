@@ -4,12 +4,12 @@
 - Долгосрочный бэклог: `docs/backlog.md` (сквозная нумерация `#001…`, порядок можно переставлять).
 - Исторический roadmap: `../SDD-PLAN.md` и `../../megaplan.md` (частично устарели; при расхождении приоритет у актуальных спек в `docs/tasks/`).
 
-## Текущий срез (2026-12-25)
+## Текущий срез (2026-12-31)
 
 | ID | Задача | Статус | Связь |
 |---|---|---|---|
-| #001 | Честные данные состояния + трекер `/tasks/` + лента обновлений на главной | done (code), ожид. браузерная QA | `docs/tasks/001-data-and-tracker.md`, `docs/history/001-data-and-tracker.md` |
-| #002 | Переезд на `https://moryana-yacht.ru/` | done (code), ждёт DNS/Pages у владельца | `docs/tasks/002-domain-migration.md`, `docs/history/002-domain-migration.md` |
+| #001 | Честные данные состояния + трекер `/tasks/` + лента обновлений на главной | done (браузерная QA отложена, считается завершённой) | `docs/tasks/001-data-and-tracker.md`, `docs/history/001-data-and-tracker.md` |
+| #002 | Переезд на `https://moryana-yacht.ru/` | done (домен доступен, подтверждено владельцем) | `docs/archive/tasks/002-domain-migration.md`, `docs/history/002-domain-migration.md` |
 | D-001 | Приблизить UI к примерам из `examples/` | in_progress | legacy, визуальная QA |
 
 ## Что сделано в #001
@@ -23,10 +23,11 @@
 - Добавлен `public/CNAME` (`moryana-yacht.ru`), обновлён `public/robots.txt` (sitemap на канонический домен), обновлён `README.md`.
 - В `src/pages/404.astro` добавлен client-side redirect для legacy URL `/moryana_site/*` → корень (GitHub сохраняет префикс пути при редиректе на custom domain).
 - Сборка: `./scripts/build.sh` OK, 80 страниц; canonical/sitemap/внутренние ссылки в `dist/` указывают на `https://moryana-yacht.ru` без `/moryana_site/`.
+- DNS/GitHub Pages применены владельцем, `https://moryana-yacht.ru/` доступен (подтверждено владельцем 2026-12-31).
 
 ## Ограничения / решения
-- Канонический домен: `https://moryana-yacht.ru/` (код/конфиг готовы; фактический переезд ждёт DNS в nic.ru и включения Custom domain + HTTPS в GitHub Pages).
+- Канонический домен: `https://moryana-yacht.ru/` (переезд завершён).
 - Политика контента: сайт = состояние + знакомство; полные материалы остаются в VK/Дзен по ссылкам; медиа-хранилище не арендуем.
 
 ## Следующий шаг
-Владелец: применить DNS/Pages по `docs/tasks/002-domain-migration.md`, подтвердить доступность `https://moryana-yacht.ru/`. После этого брать **#003** (поисковые консоли и чистка индекса) и затем #030; не смешивать задачи.
+Брать **#003** «Поисковые консоли и чистка индекса (Яндекс Вебмастер, GSC, sitemap, удаление битых frames-62/№0/№-1..-5)» и затем #030; не смешивать задачи.
