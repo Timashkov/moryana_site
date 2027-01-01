@@ -25,6 +25,7 @@ const tracker = buildTrackerReport(
   phaseEntries.map((p) => ({ id: p.id, data: p.data })),
   epicEntries.map((e) => ({ id: e.id, data: e.data })),
   taskEntries.map((t) => ({ id: t.id, data: t.data })),
+  nodes.map((n) => ({ id: n.id, data: { title: n.data.title, slug: n.data.slug, category: n.data.category, weight: n.data.weight, stages: n.data.stages, tags: n.data.tags } })),
 );
 
 const schemaNodes = report.nodes.map((n) => ({

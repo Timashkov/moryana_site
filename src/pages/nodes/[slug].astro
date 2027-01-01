@@ -33,8 +33,13 @@ const tracker = buildTrackerReport(
   phaseEntries.map((p) => ({ id: p.id, data: p.data })),
   epicEntries.map((e) => ({ id: e.id, data: e.data })),
   allTasks.map((t) => ({ id: t.id, data: t.data })),
+  (await getCollection('nodes', () => true).catch(() => [])).map((n) => ({ id: n.id, data: { title: n.data.title, slug: n.data.slug, category: n.data.category, weight: n.data.weight, stages: n.data.stages, tags: n.data.tags } })),
 );
-const nodeEpic = epicEntries.find((e) => e.data.nodeSlug === nodeSlug);
+// Эпик узла: через epic.nodeSlug или через задачи узла (эпик может быть общим для нескольких узлов).
+const nodeTasksRaw = allTasks.filter((t) => t.data.node === nodeSlug || t.data.node === node.id);
+const nodeEpic =
+  epicEntries.find((e) => e.data.nodeSlug === nodeSlug) ??
+  epicEntries.find((e) => nodeTasksRaw.some((t) => t.data.epicSlug === (e.data.slug ?? e.id)));
 let nodeContext:
   | { milestone: string; phase?: string; epic: string; tasks: { title: string; status: string }[] }
   | undefined;

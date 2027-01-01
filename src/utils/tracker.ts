@@ -12,6 +12,8 @@
  */
 
 import type { TaskStatus } from './tasks';
+import type { Stage } from './progress';
+import { calculateNodeProgress } from './progress';
 
 export type TrackerStatus = 'todo' | 'in_progress' | 'done';
 
@@ -29,6 +31,8 @@ export interface MilestonePhaseInput {
     order: number;
     status: TrackerStatus;
     completionCriteria?: string;
+    /** Теги узлов, относящихся к подэтапу (для «объёма» конструктивных элементов). */
+    nodeTags?: string[];
   };
 }
 
@@ -54,6 +58,7 @@ export interface TrackerTaskInput {
     epicSlug: string;
     status: TaskStatus;
     node?: string;
+    stages?: Stage[];
     summary?: string;
   };
 }
@@ -86,6 +91,32 @@ export interface PhaseProgress {
   fraction: number; // 0..1
   completionCriteria?: string;
   epics: EpicProgress[];
+  /** Объём конструктивных элементов (узлы по тегам подэтапа), если задан. */
+  volume?: PhaseVolume;
+}
+
+export interface PhaseVolume {
+  /** Доля готовности объёма: взвешенная сумма стадий узлов (0..1). */
+  fraction: number;
+  totalCount: number;
+  /** Готовые элементы (все стадии done). */
+  doneCount: number;
+  /** Элементы в работе (есть стадия in_progress, не все done). */
+  inProgressCount: number;
+  /** Не начатые (все стадии not_started). */
+  notStartedCount: number;
+}
+
+export interface NodeForVolumeInput {
+  id: string;
+  data: {
+    title: string;
+    slug?: string;
+    category: string;
+    weight?: number;
+    stages?: Stage[];
+    tags?: string[];
+  };
 }
 
 export interface MilestoneProgress {
@@ -108,21 +139,35 @@ export interface TrackerReport {
 
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 
-const taskFraction = (status: TaskStatus): number =>
-  status === 'done' ? 1 : status === 'in_progress' ? 0.5 : 0;
+const stageShare = (s: Stage): number =>
+  s.status === 'done' ? 1 : s.status === 'in_progress' ? (s.progress ?? 0.5) : 0;
+
+/** Доля выполнения задачи. Если заданы стадии — взвешенная сумма стадий,
+ *  иначе бинарная модель (done=1, in_progress=0.5, todo/blocked=0). */
+const taskFraction = (task: TrackerTaskInput): number => {
+  const stages = task.data.stages;
+  if (stages && stages.length > 0) {
+    const totalWeight = stages.reduce((sum, s) => sum + s.weight, 0);
+    if (totalWeight <= 0) return 0;
+    const done = stages.reduce((sum, s) => sum + s.weight * stageShare(s), 0);
+    return clamp01(done / totalWeight);
+  }
+  const status = task.data.status;
+  return status === 'done' ? 1 : status === 'in_progress' ? 0.5 : 0;
+};
 
 const slugOf = (e: { id: string; data: { slug?: string } }): string => e.data.slug ?? e.id;
 
 /** Задача → доля выполнения. */
 export function calcTaskProgress(task: TrackerTaskInput): number {
-  return taskFraction(task.data.status);
+  return taskFraction(task);
 }
 
 /** Эпик: среднее арифметическое по задачам. */
 export function calcEpicProgress(epic: EpicInput, tasks: TrackerTaskInput[]): number {
   const epicTasks = tasks.filter((t) => t.data.epicSlug === slugOf(epic));
   if (epicTasks.length === 0) return 0;
-  const sum = epicTasks.reduce((acc, t) => acc + taskFraction(t.data.status), 0);
+  const sum = epicTasks.reduce((acc, t) => acc + taskFraction(t), 0);
   return clamp01(sum / epicTasks.length);
 }
 
@@ -174,12 +219,47 @@ export function toPercent(fraction: number): number {
   return Math.round(clamp01(fraction) * 1000) / 10;
 }
 
+/** Объём конструктивных элементов подэтапа: узлы, чьи теги пересекаются
+ *  с `nodeTags` подэтапа. Готовность — взвешенная сумма стадий узлов. */
+export function calcPhaseVolume(phase: MilestonePhaseInput, nodes: NodeForVolumeInput[]): PhaseVolume | undefined {
+  const tags = phase.data.nodeTags ?? [];
+  if (tags.length === 0) return undefined;
+  const tagSet = new Set(tags);
+  const matched = nodes.filter((n) => (n.data.tags ?? []).some((t) => tagSet.has(t)));
+  if (matched.length === 0) return undefined;
+
+  const nodeShare = (n: NodeForVolumeInput): number => {
+    const stages = n.data.stages ?? [];
+    const totalWeight = stages.reduce((sum, s) => sum + s.weight, 0);
+    if (totalWeight <= 0) return 0;
+    const done = stages.reduce((sum, s) => sum + s.weight * stageShare(s), 0);
+    return clamp01(done / totalWeight);
+  };
+
+  const totalWeight = matched.reduce((sum, n) => sum + (n.data.weight ?? 1), 0);
+  const doneWeight = matched.reduce((sum, n) => sum + (n.data.weight ?? 1) * nodeShare(n), 0);
+  const fraction = totalWeight > 0 ? clamp01(doneWeight / totalWeight) : 0;
+
+  const isDone = (n: NodeForVolumeInput) => (n.data.stages ?? []).every((st) => st.status === 'done');
+  const isNotStarted = (n: NodeForVolumeInput) => (n.data.stages ?? []).every((st) => st.status === 'not_started');
+  const isInProgress = (n: NodeForVolumeInput) => (n.data.stages ?? []).some((st) => st.status === 'in_progress');
+
+  return {
+    fraction,
+    totalCount: matched.length,
+    doneCount: matched.filter(isDone).length,
+    inProgressCount: matched.filter((n) => !isDone(n) && !isNotStarted(n) && isInProgress(n)).length,
+    notStartedCount: matched.filter(isNotStarted).length,
+  };
+}
+
 /** Агрегатор для страниц: строит иерархию и считает проценты. */
 export function buildTrackerReport(
   milestones: MilestoneInput[],
   phases: MilestonePhaseInput[],
   epics: EpicInput[],
   tasks: TrackerTaskInput[],
+  nodes: NodeForVolumeInput[] = [],
 ): TrackerReport {
   const epicBySlug = new Map<string, EpicInput>();
   for (const e of epics) epicBySlug.set(slugOf(e), e);
@@ -203,6 +283,7 @@ export function buildTrackerReport(
           fraction: calcPhaseProgress(p, epics, tasks),
           completionCriteria: p.data.completionCriteria,
           epics: pEpics.map((e) => epicView(e, tasks)),
+          volume: calcPhaseVolume(p, nodes),
         };
       });
 
@@ -248,7 +329,7 @@ function epicView(epic: EpicInput, tasks: TrackerTaskInput[]): EpicProgress {
       slug: slugOf(t),
       title: t.data.title,
       status: t.data.status,
-      fraction: taskFraction(t.data.status),
+      fraction: taskFraction(t),
     })),
   };
 }

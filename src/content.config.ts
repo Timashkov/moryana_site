@@ -47,6 +47,7 @@ const tasks = defineCollection({
     dueDate: z.coerce.date().optional(),
     completedAt: z.coerce.date().optional(),
     updatedAt: z.coerce.date().optional(),
+    stages: z.array(stage).optional(),
     summary: z.string().max(300),
     sourceUrl: z.string().url().optional(),
   }),
@@ -74,6 +75,8 @@ const milestonePhases = defineCollection({
     order: z.number().int().positive(),
     status: z.enum(['todo', 'in_progress', 'done']),
     completionCriteria: z.string().max(300).optional(),
+    /** Теги узлов, относящихся к подэтапу (для «объёма» конструктивных элементов). */
+    nodeTags: z.array(z.string()).optional(),
   }),
 });
 

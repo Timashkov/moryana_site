@@ -1,3 +1,6 @@
+import type { Stage } from './progress';
+import { calculateNodeProgress } from './progress';
+
 export type TaskStatus = 'todo' | 'in_progress' | 'blocked' | 'done';
 export type TaskPriority = 'low' | 'medium' | 'high';
 
@@ -15,6 +18,7 @@ export interface TaskInput {
     completedAt?: Date;
     summary: string;
     sourceUrl?: string;
+    stages?: Stage[];
   };
 }
 
@@ -59,9 +63,13 @@ export interface TaskView {
   completedAt?: Date;
   summary: string;
   sourceUrl?: string;
+  stages?: Stage[];
+  /** Доля выполнения по стадиям (0..100), если стадии заданы. */
+  stagesFraction?: number;
 }
 
 export function toTaskView(t: TaskInput): TaskView {
+  const stages = t.data.stages;
   return {
     id: t.id,
     slug: t.data.slug ?? t.id,
@@ -75,6 +83,8 @@ export function toTaskView(t: TaskInput): TaskView {
     completedAt: t.data.completedAt,
     summary: t.data.summary,
     sourceUrl: t.data.sourceUrl,
+    stages,
+    stagesFraction: stages && stages.length > 0 ? calculateNodeProgress({ stages }) * 100 : undefined,
   };
 }
 

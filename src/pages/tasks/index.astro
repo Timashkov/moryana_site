@@ -17,11 +17,17 @@ const phases = await getCollection('milestonePhases', () => true).catch(() => []
 const epics = await getCollection('epics', () => true).catch(() => []);
 const tasks = await getCollection('tasks', () => true).catch(() => []);
 
+const nodeVolume = (await getCollection('nodes', () => true).catch(() => [])).map((n) => ({
+  id: n.id,
+  data: { title: n.data.title, slug: n.data.slug, category: n.data.category, weight: n.data.weight, stages: n.data.stages, tags: n.data.tags },
+}));
+
 const report = buildTrackerReport(
   milestones.map((m) => ({ id: m.id, data: m.data })),
   phases.map((p) => ({ id: p.id, data: p.data })),
   epics.map((e) => ({ id: e.id, data: e.data })),
   tasks.map((t) => ({ id: t.id, data: t.data })),
+  nodeVolume,
 );
 
 // Сводка задач (для счётчиков statuses) — как в плоском трекере.
@@ -120,16 +126,27 @@ const MILESTONE_LABEL: Record<string, string> = {
             {isHull && (
               <div class="phases">
                 {milestone.phases
-                  .filter((phase) => phase.epics.length > 0)
+                  .filter((phase) => phase.epics.length > 0 || phase.volume || phase.status === 'todo')
                   .map((phase) => (
                     <section class="phase" aria-labelledby={`ph-${phase.slug}`}>
                       <h3 id={`ph-${phase.slug}`} class="mono phase-title">
                         {phase.title}
                         {phase.completionCriteria && <span class="phase-criteria"> · {phase.completionCriteria}</span>}
-                        {phase.epics.length > 0 && (
+                        {phase.epics.length > 0 ? (
                           <span class="phase-progress mono accent-cyan">{toPercent(phase.fraction)}%</span>
+                        ) : (
+                          <span class="phase-planned mono">Планируется</span>
                         )}
                       </h3>
+                      {phase.volume && (
+                        <p class="phase-volume mono">
+                          Объём: <b>{phase.volume.totalCount}</b> эл. ·
+                          <span class="vol-done">✅ {phase.volume.doneCount}</span>
+                          {phase.volume.inProgressCount > 0 && <span class="vol-wip"> · 🟡 {phase.volume.inProgressCount}</span>}
+                          {phase.volume.notStartedCount > 0 && <span class="vol-todo"> · ⬜ {phase.volume.notStartedCount}</span>}
+                          <span class="vol-percent"> · готовность <b class="accent-cyan">{toPercent(phase.volume.fraction)}%</b></span>
+                        </p>
+                      )}
                       {phase.epics.map((epic) => (
                         <div class="epic">
                           <div class="epic-head">
@@ -147,7 +164,12 @@ const MILESTONE_LABEL: Record<string, string> = {
                                 <li class="task-card" style={`--priority-color:${PRIORITY_COLOR[view.priority]}`}>
                                   <div class="task-top">
                                     <span class="mono task-title">{view.title}</span>
-                                    <span class={`status-badge ${TASK_STATUS_BADGE[view.status]}`}>{TASK_STATUS_LABELS[view.status]}</span>
+                                    <span class="task-top-badges">
+                                      {view.stages && view.stages.length > 0 && (
+                                        <span class="mono task-stages-percent accent-cyan">{view.stagesFraction}%</span>
+                                      )}
+                                      <span class={`status-badge ${TASK_STATUS_BADGE[view.status]}`}>{TASK_STATUS_LABELS[view.status]}</span>
+                                    </span>
                                   </div>
                                   <p class="task-summary">{view.summary}</p>
                                   <div class="chips">
@@ -246,6 +268,12 @@ const MILESTONE_LABEL: Record<string, string> = {
   .phase-title { font-size:.95rem; color:#f5efe3; margin:0 0 .6rem; display:flex; align-items:baseline; gap:.6rem; flex-wrap:wrap; }
   .phase-criteria { font-size:.72rem; color:var(--muted); font-weight:400; }
   .phase-progress { font-size:.8rem; margin-left:auto; }
+  .phase-planned { font-size:.72rem; color:var(--muted); margin-left:auto; }
+  .phase-volume { margin:.3rem 0 .6rem; font-size:.72rem; color:var(--muted); display:flex; flex-wrap:wrap; gap:.35rem; align-items:baseline; }
+  .vol-done { color:#34d399; }
+  .vol-wip { color:#f59e0b; }
+  .vol-todo { color:#94a3b8; }
+  .vol-percent { margin-left:auto; }
 
   .epic { margin-top:.5rem; padding-left:.75rem; }
   .epic-head { display:flex; align-items:center; gap:.6rem; flex-wrap:wrap; margin-bottom:.4rem; }
@@ -253,6 +281,8 @@ const MILESTONE_LABEL: Record<string, string> = {
   .task-list { list-style:none; padding:0; margin:0; display:grid; gap:.65rem; }
   .task-card { padding:.85rem .9rem; border:1px solid rgba(232,220,196,.08); border-left:3px solid var(--priority-color, var(--color-accent-amber)); border-radius:.6rem; background:rgba(10,22,40,.35); }
   .task-top { display:flex; gap:.75rem; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; }
+  .task-top-badges { display:flex; gap:.5rem; align-items:center; }
+  .task-stages-percent { font-size:.78rem; }
   .task-title { margin:0; font-size:.88rem; color:#f5efe3; line-height:1.4; }
   .status-badge { font-size:.66rem; padding:.2rem .55rem; border-radius:9999px; white-space:nowrap; }
   .task-summary { margin:.5rem 0 0; color:#c4d1db; line-height:1.65; font-size:.85rem; }
