@@ -8,22 +8,35 @@ import {
   PRIORITY_LABELS,
   PRIORITY_COLOR,
   toTaskView,
-  sortTasks,
-  groupByStatus,
-  taskCounts,
   formatDateRu,
-  type TaskStatus,
 } from '../../utils/tasks';
+import { buildTrackerReport, toPercent, type EpicProgress } from '../../utils/tracker';
 
-const raw = await getCollection('tasks', () => true).catch(() => []);
-const tasks = sortTasks(raw.map(toTaskView));
-const groups = groupByStatus(tasks);
-const counts = taskCounts(tasks);
-const percent = counts.total > 0 ? Math.round((counts.done / counts.total) * 1000) / 10 : null;
+const milestones = await getCollection('milestones', () => true).catch(() => []);
+const phases = await getCollection('milestonePhases', () => true).catch(() => []);
+const epics = await getCollection('epics', () => true).catch(() => []);
+const tasks = await getCollection('tasks', () => true).catch(() => []);
 
-// Дата последнего реального обновления: completedAt задач или publishedAt статей.
+const report = buildTrackerReport(
+  milestones.map((m) => ({ id: m.id, data: m.data })),
+  phases.map((p) => ({ id: p.id, data: p.data })),
+  epics.map((e) => ({ id: e.id, data: e.data })),
+  tasks.map((t) => ({ id: t.id, data: t.data })),
+);
+
+// Сводка задач (для счётчиков statuses) — как в плоском трекере.
+const taskCounts = {
+  total: tasks.length,
+  done: tasks.filter((t) => t.data.status === 'done').length,
+  in_progress: tasks.filter((t) => t.data.status === 'in_progress').length,
+  blocked: tasks.filter((t) => t.data.status === 'blocked').length,
+  todo: tasks.filter((t) => t.data.status === 'todo').length,
+};
+const percent = taskCounts.total > 0 ? Math.round((taskCounts.done / taskCounts.total) * 1000) / 10 : null;
+
+// Дата последнего реального обновления: completedAt задач или publishedAt статей (#003).
 const articleEntries = await getCollection('articles', () => true).catch(() => []);
-const taskDates = raw
+const taskDates = tasks
   .map((t) => t.data.completedAt)
   .filter((d): d is Date => d instanceof Date && !Number.isNaN(d.getTime()));
 const articleDates = articleEntries
@@ -32,22 +45,39 @@ const articleDates = articleEntries
 const lastUpdate = [...taskDates, ...articleDates].sort((a, b) => b.getTime() - a.getTime())[0];
 const snapshotDate = lastUpdate ? formatDateRu(lastUpdate) : formatDateRu(new Date());
 
-const sectionOrder: TaskStatus[] = ['in_progress', 'blocked', 'todo', 'done'];
-
 const nodeEntries = await getCollection('nodes', () => true).catch(() => []);
 const nodeTitle = new Map(nodeEntries.map((n) => [n.id, n.data.title]));
+const taskView = (t: (typeof tasks)[number]) => toTaskView(t);
+
+// Задачи эпика в порядке: in_progress → blocked → todo → done.
+const taskOrder = ['in_progress', 'blocked', 'todo', 'done'] as const;
+const sortTasks = (list: { data: { status: string } }[]) =>
+  [...list].sort((a, b) => taskOrder.indexOf(a.data.status as never) - taskOrder.indexOf(b.data.status as never));
+
+const epicTitleOf = (e: EpicProgress) => e.title;
+const MILESTONE_BADGE: Record<string, string> = {
+  in_progress: 'bg-amber-500/20 text-amber-400',
+  todo: 'bg-slate-500/20 text-slate-300',
+  done: 'bg-emerald-500/20 text-emerald-400',
+};
+const MILESTONE_LABEL: Record<string, string> = {
+  in_progress: 'В работе',
+  todo: 'Планируется',
+  done: 'Готово',
+};
 ---
-<BaseLayout title="Трекер работ — Моряна" description="Публичный план реставрации яхты «Моряна»: что сделано, что в работе и что запланировано.">
+
+<BaseLayout title="Трекер работ — Моряна" description="Публичный план реставрации яхты «Моряна»: вехи, подэтапы и задачи — что сделано, что в работе и что запланировано.">
   <div class="page-wrap">
     <nav class="mono breadcrumbs" aria-label="Навигация">
       <a href={withBase('/')}>Главная</a>
       <span aria-hidden="true">/</span>
-      <span class="current">Задачи</span>
+      <span class="current">Трекер</span>
     </nav>
 
     <header class="hero">
       <h1 class="mono page-title accent-amber">Трекер работ</h1>
-      <p class="lead">Публичный план реставрации «Моряны»: что сделано, что в работе и что запланировано. Факты фиксируются по работам в цеху; подробные отчёты — в VK и Дзене по ссылкам.</p>
+      <p class="lead">Публичный план реставрации «Моряны» по вехам: Корпус, Внутренняя отделка, Оборудование, Такелаж. Видно, что уже сделано, что идёт сейчас и что запланировано. Факты фиксируются по работам в цеху; подробные отчёты — в VK и Дзене по ссылкам.</p>
     </header>
 
     <section class="glass-card summary" aria-label="Сводка по задачам">
@@ -56,71 +86,126 @@ const nodeTitle = new Map(nodeEntries.map((n) => [n.id, n.data.title]));
         <p class="mono summary-date">Обновлено: <span class="accent-cyan">{snapshotDate}</span></p>
       </div>
       <div class="stats">
-        <div class="stat"><span class="stat-num accent-cyan">{counts.done}</span><span class="stat-label">готово</span></div>
-        <div class="stat"><span class="stat-num accent-amber">{counts.in_progress}</span><span class="stat-label">в работе</span></div>
-        <div class="stat"><span class="stat-num" style="color:#f87171">{counts.blocked}</span><span class="stat-label">блокировано</span></div>
-        <div class="stat"><span class="stat-num">{counts.todo}</span><span class="stat-label">в плане</span></div>
-        <div class="stat"><span class="stat-num">{counts.total}</span><span class="stat-label">всего</span></div>
+        <div class="stat"><span class="stat-num accent-cyan">{taskCounts.done}</span><span class="stat-label">готово</span></div>
+        <div class="stat"><span class="stat-num accent-amber">{taskCounts.in_progress}</span><span class="stat-label">в работе</span></div>
+        <div class="stat"><span class="stat-num" style="color:#f87171">{taskCounts.blocked}</span><span class="stat-label">блокировано</span></div>
+        <div class="stat"><span class="stat-num">{taskCounts.todo}</span><span class="stat-label">в плане</span></div>
+        <div class="stat"><span class="stat-num">{taskCounts.total}</span><span class="stat-label">всего</span></div>
       </div>
       <div class="progress-track" role="progressbar" aria-label="Доля завершённых задач" aria-valuemin="0" aria-valuemax="100" aria-valuenow={percent ?? 0} aria-valuetext={percent === null ? 'n/a' : `${percent}%`}>
         <div class="progress-fill" style={`width:${Math.min(100, percent ?? 0)}%`}></div>
       </div>
-      <p class="mono progress-label">Завершено: <b class="accent-cyan">{percent === null ? 'n/a' : `${percent}%`}</b> ({counts.done} из {counts.total})</p>
+      <p class="mono progress-label">Завершено: <b class="accent-cyan">{percent === null ? 'n/a' : `${percent}%`}</b> ({taskCounts.done} из {taskCounts.total})</p>
     </section>
 
-    {counts.total === 0 ? (
-      <div class="glass-card empty">
-        <p class="empty-title mono accent-amber">Задачи ещё не заведены</p>
-        <p class="empty-text">Текущее состояние реставрации уже отражено на главной странице и в карточках узлов.</p>
-        <a class="btn-primary" href={withBase('/')}>На главную</a>
-      </div>
-    ) : (
-      sectionOrder.map((status) => {
-        const list = groups[status];
-        if (list.length === 0) return null;
+    <!-- Иерархия: веха → подэтап → эпик → задача (#041) -->
+    <section class="tracker" aria-label="Иерархия работ по вехам">
+      {report.milestones.map((milestone) => {
+        const hasWork = milestone.phases.some((p) => p.epics.length > 0) || milestone.epics.length > 0;
+        const isHull = milestone.slug === 'hull';
         return (
-          <section class="status-section" id={status} aria-labelledby={`h-${status}`}>
-            <div class="section-head">
-              <h2 id={`h-${status}`} class="mono section-title">
-                <span class="dot" style={`background:${status === 'done' ? '#10b981' : status === 'in_progress' ? '#f59e0b' : status === 'blocked' ? '#ef4444' : '#64748b'}`}></span>
-                {TASK_STATUS_LABELS[status]}
+          <article class={`milestone-card glass-card ${hasWork ? 'milestone-card--active' : ''}`} aria-labelledby={`ms-${milestone.slug}`}>
+            <header class="milestone-head">
+              <h2 id={`ms-${milestone.slug}`} class="mono milestone-title">
+                <span class={`ms-badge ${MILESTONE_BADGE[milestone.status]}`}>{MILESTONE_LABEL[milestone.status]}</span>
+                {milestone.title}
               </h2>
-              <span class="mono section-count">{list.length}</span>
-            </div>
-            <ul class="task-list">
-              {list.map((task) => (
-                <li class="task-card glass-card" style={`--priority-color:${PRIORITY_COLOR[task.priority]}`}>
-                  <div class="task-main">
-                    <div class="task-top">
-                      <h3 class="mono task-title">{task.title}</h3>
-                      <span class={`status-badge ${TASK_STATUS_BADGE[task.status]}`}>{TASK_STATUS_LABELS[task.status]}</span>
-                    </div>
-                    <p class="task-summary">{task.summary}</p>
-                    <div class="chips">
-                      {task.node && (
-                        <a class="chip chip-link mono" href={withBase(`/nodes/${task.node}/`)}>
-                          Узел: {nodeTitle.get(task.node) ?? task.node} →
-                        </a>
-                      )}
-                      <span class="chip mono">приоритет: {PRIORITY_LABELS[task.priority]}</span>
-                      {typeof task.hours === 'number' && <span class="chip mono">{task.hours} ч</span>}
-                      {task.dueDate && <span class="chip mono">срок: {formatDateRu(task.dueDate)}</span>}
-                      {task.completedAt && <span class="chip mono">выполнено: {formatDateRu(task.completedAt)}</span>}
-                      {task.sourceUrl && <a class="chip chip-link mono" href={task.sourceUrl} target="_blank" rel="noopener">Отчёт ↗</a>}
-                    </div>
-                    {task.tags.length > 0 && (
-                      <ul class="tags" aria-label="Теги">
-                        {task.tags.map((tag) => <li class="mono tag">#{tag}</li>)}
-                      </ul>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </section>
+              {milestone.summary && <p class="milestone-summary">{milestone.summary}</p>}
+              <p class="mono milestone-total">
+                Прогресс работ вехи:
+                {hasWork ? <b class="accent-cyan">{toPercent(milestone.fraction)}%</b> : <span class="muted">—</span>}
+              </p>
+            </header>
+
+            {isHull && (
+              <div class="phases">
+                {milestone.phases
+                  .filter((phase) => phase.epics.length > 0)
+                  .map((phase) => (
+                    <section class="phase" aria-labelledby={`ph-${phase.slug}`}>
+                      <h3 id={`ph-${phase.slug}`} class="mono phase-title">
+                        {phase.title}
+                        {phase.completionCriteria && <span class="phase-criteria"> · {phase.completionCriteria}</span>}
+                        {phase.epics.length > 0 && (
+                          <span class="phase-progress mono accent-cyan">{toPercent(phase.fraction)}%</span>
+                        )}
+                      </h3>
+                      {phase.epics.map((epic) => (
+                        <div class="epic">
+                          <div class="epic-head">
+                            <h4 class="mono epic-title">{epic.title}</h4>
+                            {epic.nodeSlug && (
+                              <a class="chip chip-link mono" href={withBase(`/nodes/${epic.nodeSlug}/`)}>
+                                Узел: {nodeTitle.get(epic.nodeSlug) ?? epic.nodeSlug} →
+                              </a>
+                            )}
+                          </div>
+                          <ul class="task-list">
+                            {sortTasks(tasks.filter((t) => t.data.epicSlug === epic.slug)).map((t) => {
+                              const view = taskView(t);
+                              return (
+                                <li class="task-card" style={`--priority-color:${PRIORITY_COLOR[view.priority]}`}>
+                                  <div class="task-top">
+                                    <span class="mono task-title">{view.title}</span>
+                                    <span class={`status-badge ${TASK_STATUS_BADGE[view.status]}`}>{TASK_STATUS_LABELS[view.status]}</span>
+                                  </div>
+                                  <p class="task-summary">{view.summary}</p>
+                                  <div class="chips">
+                                    <span class="chip mono">приоритет: {PRIORITY_LABELS[view.priority]}</span>
+                                    {typeof view.hours === 'number' && <span class="chip mono">{view.hours} ч</span>}
+                                    {view.dueDate && <span class="chip mono">срок: {formatDateRu(view.dueDate)}</span>}
+                                    {view.completedAt && <span class="chip mono">выполнено: {formatDateRu(view.completedAt)}</span>}
+                                    {view.sourceUrl && <a class="chip chip-link mono" href={view.sourceUrl} target="_blank" rel="noopener">Отчёт ↗</a>}
+                                  </div>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </div>
+                      ))}
+                    </section>
+                  ))}
+              </div>
+            )}
+
+            {!isHull && milestone.epics.length > 0 && milestone.epics.map((epic) => (
+              <div class="epic">
+                <div class="epic-head">
+                  <h3 class="mono epic-title">{epic.title}</h3>
+                  {epic.nodeSlug && (
+                    <a class="chip chip-link mono" href={withBase(`/nodes/${epic.nodeSlug}/`)}>
+                      Узел: {nodeTitle.get(epic.nodeSlug) ?? epic.nodeSlug} →
+                    </a>
+                  )}
+                </div>
+                <ul class="task-list">
+                  {sortTasks(tasks.filter((t) => t.data.epicSlug === epic.slug)).map((t) => {
+                    const view = taskView(t);
+                    return (
+                      <li class="task-card" style={`--priority-color:${PRIORITY_COLOR[view.priority]}`}>
+                        <div class="task-top">
+                          <span class="mono task-title">{view.title}</span>
+                          <span class={`status-badge ${TASK_STATUS_BADGE[view.status]}`}>{TASK_STATUS_LABELS[view.status]}</span>
+                        </div>
+                        <p class="task-summary">{view.summary}</p>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+
+            {!hasWork && (
+              <p class="milestone-empty">
+                {milestone.summary
+                  ? `${milestone.summary} Детализация появится по мере подтверждения работ.`
+                  : 'Работы по этой вехе ещё не подтверждены — статус «Планируется».'}
+              </p>
+            )}
+          </article>
         );
-      })
-    )}
+      })}
+    </section>
   </div>
 </BaseLayout>
 
@@ -143,25 +228,37 @@ const nodeTitle = new Map(nodeEntries.map((n) => [n.id, n.data.title]));
   .progress-track { width:100%; height:10px; border-radius:9999px; background:rgba(26,42,66,.85); border:1px solid rgba(232,220,196,.12); overflow:hidden; }
   .progress-fill { height:100%; background:linear-gradient(90deg, rgba(34,211,238,.75), var(--color-accent-amber)); border-radius:9999px; }
   .progress-label { margin:.75rem 0 0; font-size:.78rem; color:var(--muted); }
-  .status-section { margin-top: 1.5rem; }
-  .section-head { display:flex; align-items:center; gap:.75rem; margin-bottom:.75rem; }
-  .section-title { font-size:1rem; color:#f3ead8; display:flex; align-items:center; gap:.6rem; margin:0; }
-  .dot { width:8px; height:8px; border-radius:999px; flex:0 0 auto; }
-  .section-count { font-size:.75rem; color:var(--muted); }
-  .task-list { list-style:none; padding:0; margin:0; display:grid; gap:.75rem; }
-  .task-card { padding:1rem 1rem 1rem 1.1rem; border-left:3px solid var(--priority-color, var(--color-accent-amber)); }
+
+  .tracker { display:grid; gap:1.25rem; margin-top:1.5rem; }
+  .milestone-card { padding:1.25rem; }
+  .milestone-card--active { border-color: rgba(245,158,11,.35); }
+  .milestone-head { margin-bottom:.75rem; }
+  .milestone-title { font-size:1.15rem; color:#f3ead8; display:flex; align-items:center; gap:.6rem; flex-wrap:wrap; margin:0; }
+  .ms-badge { font-size:.66rem; padding:.2rem .6rem; border-radius:9999px; white-space:nowrap; }
+  .milestone-summary { margin:.5rem 0 0; color:#c4d1db; font-size:.88rem; line-height:1.7; max-width:52rem; }
+  .milestone-total { margin:.5rem 0 0; font-size:.75rem; color:var(--muted); }
+  .milestone-note { color:var(--muted); }
+  .milestone-empty { margin:.75rem 0 0; color:var(--muted); font-size:.85rem; line-height:1.7; }
+  .muted { color:var(--muted); }
+
+  .phases { display:grid; gap:1.1rem; margin-top:.75rem; }
+  .phase { border-left:2px solid rgba(245,158,11,.3); padding-left:1rem; }
+  .phase-title { font-size:.95rem; color:#f5efe3; margin:0 0 .6rem; display:flex; align-items:baseline; gap:.6rem; flex-wrap:wrap; }
+  .phase-criteria { font-size:.72rem; color:var(--muted); font-weight:400; }
+  .phase-progress { font-size:.8rem; margin-left:auto; }
+
+  .epic { margin-top:.5rem; padding-left:.75rem; }
+  .epic-head { display:flex; align-items:center; gap:.6rem; flex-wrap:wrap; margin-bottom:.4rem; }
+  .epic-title { font-size:.85rem; color:#d7e2ea; margin:0; }
+  .task-list { list-style:none; padding:0; margin:0; display:grid; gap:.65rem; }
+  .task-card { padding:.85rem .9rem; border:1px solid rgba(232,220,196,.08); border-left:3px solid var(--priority-color, var(--color-accent-amber)); border-radius:.6rem; background:rgba(10,22,40,.35); }
   .task-top { display:flex; gap:.75rem; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; }
-  .task-title { margin:0; font-size:.95rem; color:#f5efe3; line-height:1.4; }
-  .status-badge { font-size:.68rem; padding:.25rem .6rem; border-radius:9999px; white-space:nowrap; }
-  .task-summary { margin:.6rem 0 0; color:#c4d1db; line-height:1.7; font-size:.92rem; }
-  .chips { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.85rem; }
-  .chip { font-size:.7rem; color:var(--muted); border:1px solid rgba(148,163,184,.22); border-radius:9999px; padding:.35rem .65rem; min-height:32px; display:inline-flex; align-items:center; }
+  .task-title { margin:0; font-size:.88rem; color:#f5efe3; line-height:1.4; }
+  .status-badge { font-size:.66rem; padding:.2rem .55rem; border-radius:9999px; white-space:nowrap; }
+  .task-summary { margin:.5rem 0 0; color:#c4d1db; line-height:1.65; font-size:.85rem; }
+  .chips { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.7rem; }
+  .chip { font-size:.68rem; color:var(--muted); border:1px solid rgba(148,163,184,.22); border-radius:9999px; padding:.3rem .6rem; min-height:30px; display:inline-flex; align-items:center; }
   .chip-link { color:var(--color-accent-cyan); text-decoration:none; min-height:44px; }
   .chip-link:hover { text-decoration:underline; }
-  .tags { list-style:none; padding:0; margin:.75rem 0 0; display:flex; gap:.5rem; flex-wrap:wrap; }
-  .tag { font-size:.7rem; color:#aebbc7; }
-  .empty { padding:1.5rem; }
-  .empty-title { font-size:1.1rem; margin:0 0 .5rem; }
-  .empty-text { color:#c4d1db; margin:0 0 1rem; line-height:1.7; }
   @media (min-width: 700px) { .stats { grid-template-columns: repeat(5, minmax(0,1fr)); } }
 </style>

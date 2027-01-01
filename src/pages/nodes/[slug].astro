@@ -4,6 +4,7 @@ import { getCollection, render } from 'astro:content';
 import { withBase } from '../../utils/paths';
 import { calculateNodeProgress, deriveNodeStatus, formatPercent, toPercent } from '../../utils/progress';
 import { toTaskView, sortTasks, TASK_STATUS_LABELS, TASK_STATUS_BADGE } from '../../utils/tasks';
+import { buildTrackerReport } from '../../utils/tracker';
 
 export async function getStaticPaths() {
   const nodes = await getCollection('nodes', () => true).catch(() => []);
@@ -22,6 +23,34 @@ const progress = toPercent(calculateNodeProgress({ stages }));
 const allTasks = await getCollection('tasks', () => true).catch(() => []);
 const nodeSlug = node.data.slug ?? node.id;
 const nodeTasks = sortTasks(allTasks.map(toTaskView).filter((t) => t.node === nodeSlug || t.node === node.id));
+
+// Контекст узла в иерархии трекера (#041): веха/подэтап/эпик + задачи эпика.
+const milestoneEntries = await getCollection('milestones', () => true).catch(() => []);
+const phaseEntries = await getCollection('milestonePhases', () => true).catch(() => []);
+const epicEntries = await getCollection('epics', () => true).catch(() => []);
+const tracker = buildTrackerReport(
+  milestoneEntries.map((m) => ({ id: m.id, data: m.data })),
+  phaseEntries.map((p) => ({ id: p.id, data: p.data })),
+  epicEntries.map((e) => ({ id: e.id, data: e.data })),
+  allTasks.map((t) => ({ id: t.id, data: t.data })),
+);
+const nodeEpic = epicEntries.find((e) => e.data.nodeSlug === nodeSlug);
+let nodeContext:
+  | { milestone: string; phase?: string; epic: string; tasks: { title: string; status: string }[] }
+  | undefined;
+if (nodeEpic) {
+  const milestone = tracker.milestones.find((m) => m.slug === nodeEpic.data.milestoneSlug);
+  const phase = milestone?.phases.find((p) => p.slug === nodeEpic.data.milestonePhaseSlug);
+  const epic = (phase?.epics ?? milestone?.epics ?? []).find((e) => e.slug === (nodeEpic.data.slug ?? nodeEpic.id));
+  if (milestone && epic) {
+    nodeContext = {
+      milestone: milestone.title,
+      phase: phase?.title,
+      epic: epic.title,
+      tasks: epic.tasks.map((t) => ({ title: t.title, status: t.status })),
+    };
+  }
+}
 
 const statusLabels: Record<string, string> = {
   not_started: 'НЕ НАЧАТО',
@@ -98,6 +127,26 @@ const formatDate = (d?: Date) =>
       <a href={relatedArticle} class="btn-primary related-link" target="_blank" rel="noopener">
         Читать статью о работе →
       </a>
+    )}
+
+    {nodeContext && (
+      <section class="context-card glass-card" aria-label="Контекст в иерархии">
+        <h2 class="mono stages-title">Контекст в иерархии</h2>
+        <ul class="context-crumbs mono">
+          <li><span class="ctx-label">Веха:</span> {nodeContext.milestone}</li>
+          {nodeContext.phase && <li><span class="ctx-label">Подэтап:</span> {nodeContext.phase}</li>}
+          <li><span class="ctx-label">Эпик:</span> {nodeContext.epic}</li>
+        </ul>
+        <ul class="context-tasks">
+          {nodeContext.tasks.map((task) => (
+            <li class="context-task">
+              <span class={`stage-status ${TASK_STATUS_BADGE[task.status as 'todo']}`}>{TASK_STATUS_LABELS[task.status as 'todo']}</span>
+              <span class="context-task-title">{task.title}</span>
+            </li>
+          ))}
+        </ul>
+        <a class="mono context-link" href={withBase('/tasks/')}>Весь трекер →</a>
+      </section>
     )}
 
     <section class="tasks-card glass-card" aria-label="Задачи узла">
@@ -181,6 +230,14 @@ const formatDate = (d?: Date) =>
   .prose-card :global(p), .prose-card :global(li) { color: #c4d1db; line-height: 1.75; }
   .prose-card :global(a) { color: var(--color-accent-cyan); }
   .related-link { display: inline-block; margin-top: 1.5rem; text-decoration: none; }
+  .context-card { padding: 1rem 1.25rem; margin-top: 1.5rem; }
+  .context-crumbs { list-style: none; padding: 0; margin: 0 0 0.75rem; display: grid; gap: 0.3rem; font-size: 0.78rem; color: #d7e2ea; }
+  .ctx-label { color: var(--muted); }
+  .context-tasks { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem; }
+  .context-task { display: flex; gap: 0.6rem; align-items: flex-start; font-size: 0.83rem; color: #d7e2ea; }
+  .context-task-title { line-height: 1.5; }
+  .context-link { font-size: 0.72rem; color: var(--color-accent-cyan); text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; margin-top: 0.5rem; }
+  .context-link:hover { text-decoration: underline; }
   .tasks-card { padding: 1rem 1.25rem; margin-top: 1.5rem; }
   .tasks-card-head { display:flex; justify-content:space-between; gap:1rem; align-items:baseline; margin-bottom:.75rem; flex-wrap:wrap; }
   .tasks-all-link { font-size:.72rem; color: var(--color-accent-cyan); text-decoration:none; min-height:44px; display:inline-flex; align-items:center; }

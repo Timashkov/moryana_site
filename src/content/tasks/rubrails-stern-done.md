@@ -1,6 +1,7 @@
 ---
 title: Заменить и закрепить кормовые фрагменты привальных брусьев
 slug: rubrails-stern-done
+epicSlug: rubrails
 status: done
 priority: high
 node: rubrails

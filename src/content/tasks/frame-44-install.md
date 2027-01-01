@@ -1,6 +1,7 @@
 ---
 title: Установить шпангоут №44 (склеен, не заменён)
 slug: frame-44-install
+epicSlug: frames-stern
 status: in_progress
 priority: medium
 node: frames-44

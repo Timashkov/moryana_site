@@ -1,6 +1,7 @@
 ---
 title: Завершить замену привальных брусьев до миделя (нос)
 slug: rubrails-bow-next
+epicSlug: rubrails
 status: in_progress
 priority: high
 node: rubrails

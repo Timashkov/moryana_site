@@ -38,6 +38,7 @@ const tasks = defineCollection({
   schema: z.object({
     title: z.string().min(1),
     slug: z.string().regex(/^[a-z0-9-]+$/).optional(),
+    epicSlug: z.string().regex(/^[a-z0-9-]+$/),
     status: z.enum(['todo', 'in_progress', 'blocked', 'done']),
     priority: z.enum(['low', 'medium', 'high']).default('medium'),
     node: z.string().optional(),
@@ -48,6 +49,46 @@ const tasks = defineCollection({
     updatedAt: z.coerce.date().optional(),
     summary: z.string().max(300),
     sourceUrl: z.string().url().optional(),
+  }),
+});
+
+/** Веха restoration — верхний уровень иерархии трекера (#041). */
+const milestones = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/milestones' }),
+  schema: z.object({
+    title: z.string().min(1),
+    slug: z.string().regex(/^[a-z0-9-]+$/),
+    order: z.number().int().positive(),
+    status: z.enum(['todo', 'in_progress', 'done']),
+    summary: z.string().max(300).optional(),
+  }),
+});
+
+/** Подэтап вехи; только для «Корпуса» (#041). */
+const milestonePhases = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/milestone-phases' }),
+  schema: z.object({
+    title: z.string().min(1),
+    slug: z.string().regex(/^[a-z0-9-]+$/),
+    milestoneSlug: z.string().regex(/^[a-z0-9-]+$/),
+    order: z.number().int().positive(),
+    status: z.enum(['todo', 'in_progress', 'done']),
+    completionCriteria: z.string().max(300).optional(),
+  }),
+});
+
+/** Эпик — рабочая группа задач; привязан к подэтапу или напрямую к вехе (#041). */
+const epics = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/epics' }),
+  schema: z.object({
+    title: z.string().min(1),
+    slug: z.string().regex(/^[a-z0-9-]+$/),
+    milestoneSlug: z.string().regex(/^[a-z0-9-]+$/),
+    milestonePhaseSlug: z.string().regex(/^[a-z0-9-]+$/).optional(),
+    nodeSlug: z.string().regex(/^[a-z0-9-]+$/).optional(),
+    status: z.enum(['todo', 'in_progress', 'done']),
+    summary: z.string().max(300).optional(),
+    weight: z.number().positive().default(1),
   }),
 });
 
@@ -132,4 +173,4 @@ const articles = defineCollection({
 });
 
 
-export const collections = { nodes, tasks, articles, comparisons, tourPoints, materials, blog };
+export const collections = { nodes, tasks, milestones, milestonePhases, epics, articles, comparisons, tourPoints, materials, blog };

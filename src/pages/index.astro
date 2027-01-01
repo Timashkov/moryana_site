@@ -5,6 +5,7 @@ import { getCollection } from 'astro:content';
 import { calculateProgress, formatPercent, pluralizeNodes } from '../utils/progress';
 import { collectEvents } from '../utils/events';
 import { toTaskView, sortTasks, TASK_STATUS_LABELS, TASK_STATUS_BADGE } from '../utils/tasks';
+import { buildTrackerReport, toPercent } from '../utils/tracker';
 import { withBase } from '../utils/paths';
 
 const nodes = await getCollection('nodes', () => true).catch(() => []);
@@ -14,6 +15,17 @@ const taskEntries = await getCollection('tasks', () => true).catch(() => []);
 const articleEntries = await getCollection('articles', () => true).catch(() => []);
 const activeTasks = sortTasks(taskEntries.map(toTaskView)).filter((t) => t.status === 'in_progress').slice(0, 3);
 const events = collectEvents(taskEntries, articleEntries, 3);
+
+// Трекер: прогресс по вехам (#041).
+const milestoneEntries = await getCollection('milestones', () => true).catch(() => []);
+const phaseEntries = await getCollection('milestonePhases', () => true).catch(() => []);
+const epicEntries = await getCollection('epics', () => true).catch(() => []);
+const tracker = buildTrackerReport(
+  milestoneEntries.map((m) => ({ id: m.id, data: m.data })),
+  phaseEntries.map((p) => ({ id: p.id, data: p.data })),
+  epicEntries.map((e) => ({ id: e.id, data: e.data })),
+  taskEntries.map((t) => ({ id: t.id, data: t.data })),
+);
 
 const schemaNodes = report.nodes.map((n) => ({
   id: n.id,
@@ -123,6 +135,55 @@ const schemaNodes = report.nodes.map((n) => ({
       </p>
     </section>
 
+    <!-- БЛОК 2.2: Прогресс по вехам трекера (#041) -->
+    <section class="mt-6 md:mt-8 glass-card p-4 md:p-6 milestones-card" aria-label="Прогресс по вехам">
+      <div class="state-head">
+        <h2 class="mono state-title accent-amber">Прогресс по вехам</h2>
+        <a class="mono milestones-link" href={withBase('/tasks/')}>Весь трекер →</a>
+      </div>
+      <ul class="milestone-list">
+        {tracker.milestones.map((milestone) => {
+          const hasWork = milestone.phases.some((p) => p.epics.length > 0) || milestone.epics.length > 0;
+          return (
+            <li class="milestone-row">
+              <div class="milestone-meta">
+                <span class="mono milestone-name">{milestone.title}</span>
+                {hasWork ? (
+                  <span class="mono milestone-percent accent-cyan">{toPercent(milestone.fraction)}%</span>
+                ) : (
+                  <span class="mono milestone-planned">Планируется</span>
+                )}
+              </div>
+              {hasWork && (
+                <div
+                  class="progress-track progress-track--sm"
+                  role="progressbar"
+                  aria-label={`Прогресс работ вехи «${milestone.title}»`}
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                  aria-valuenow={toPercent(milestone.fraction)}
+                  aria-valuetext={`${toPercent(milestone.fraction)}%`}
+                >
+                  <div class="progress-fill" style={`width: ${Math.min(100, toPercent(milestone.fraction))}%`}></div>
+                </div>
+              )}
+              {hasWork && milestone.phases.length > 0 && (
+                <p class="milestone-phases mono">
+                  {milestone.phases
+                    .filter((p) => p.epics.length > 0)
+                    .map((p) => `${p.title}: ${toPercent(p.fraction)}%`)
+                    .join(' · ')}
+                </p>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <p class="formula-hint">
+        Прогресс работ = доля выполненных задач-работ (готово 100%, в работе 50%). Это не «прогресс восстановления» выше: там состояние узлов яхты.
+      </p>
+    </section>
+
     <!-- БЛОК 3: РАБОТЫ СЕЙЧАС / ОБНОВЛЕНИЯ -->
     <section class="mt-8 md:mt-12 work-updates" aria-label="Работы и обновления">
       <div class="work-head">
@@ -181,6 +242,16 @@ const schemaNodes = report.nodes.map((n) => ({
     min-height: 280px;
   }
   .state-card { margin-bottom: 0; }
+  .milestones-card { padding: 1.25rem; }
+  .milestones-link { font-size: 0.72rem; color: var(--color-accent-cyan); text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
+  .milestones-link:hover { text-decoration: underline; }
+  .milestone-list { list-style: none; padding: 0; margin: 0.75rem 0 0; display: grid; gap: 0.9rem; }
+  .milestone-row { display: grid; gap: 0.4rem; }
+  .milestone-meta { display: flex; justify-content: space-between; gap: 0.75rem; align-items: baseline; }
+  .milestone-name { font-size: 0.82rem; color: #f3ead8; }
+  .milestone-percent { font-size: 0.8rem; }
+  .milestone-planned { font-size: 0.72rem; color: var(--muted); }
+  .milestone-phases { margin: 0; font-size: 0.68rem; color: var(--muted); }
   .passport-card { padding: 1.25rem; }
   .passport-head { margin-bottom: 1rem; }
   .passport-title { font-size: 1.1rem; margin: 0 0 0.5rem; }
