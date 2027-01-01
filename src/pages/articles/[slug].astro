@@ -1,0 +1,78 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getCollection } from 'astro:content';
+import { withBase } from '../../utils/paths';
+
+export async function getStaticPaths() {
+  const articles = await getCollection('articles', () => true).catch(() => []);
+  return articles.map((article) => ({
+    params: { slug: article.id },
+    props: { article },
+  }));
+}
+
+const { article } = Astro.props;
+const { title, summary, publishedAt, sourceUrl, tags, coverImage } = article.data;
+const date = publishedAt.toLocaleDateString('ru-RU', { year: 'numeric', month: 'long', day: 'numeric' });
+---
+
+<BaseLayout
+  title={`${title} — статьи «Моряны»`}
+  description={summary}
+  image={coverImage}
+>
+  <div class="page-wrap">
+    <nav class="mono breadcrumbs" aria-label="Навигация">
+      <a href={withBase('/')}>Главная</a>
+      <span aria-hidden="true">/</span>
+      <a href={withBase('/articles/')}>Статьи</a>
+      <span aria-hidden="true">/</span>
+      <span class="current">{title}</span>
+    </nav>
+
+    <article class="article-card glass-card">
+      <header class="article-header">
+        <p class="mono kicker">Статья</p>
+        <h1 class="mono title accent-amber">{title}</h1>
+        <p class="mono date">{date}</p>
+      </header>
+
+      <p class="summary">{summary}</p>
+
+      {tags.length > 0 && (
+        <ul class="tags" aria-label="Теги">
+          {tags.map((tag) => <li class="mono tag">#{tag}</li>)}
+        </ul>
+      )}
+
+      <div class="actions">
+        <a class="btn-primary" href={sourceUrl} target="_blank" rel="noopener">Читать полностью на Дзен →</a>
+        <a class="btn-secondary" href={withBase('/articles/')}>Все статьи</a>
+      </div>
+    </article>
+
+    <p class="note mono">
+      Полный текст, фото и видео опубликованы на Дзен — здесь только краткая выжимка и ссылка на источник.
+    </p>
+  </div>
+</BaseLayout>
+
+<style>
+  .page-wrap { width: min(100% - 2rem, 820px); margin-inline: auto; padding: 1rem 0 2.5rem; }
+  .breadcrumbs { display:flex; gap:.5rem; font-size:.8rem; color:var(--muted); margin-bottom:1.25rem; flex-wrap:wrap; }
+  .breadcrumbs a { color: var(--color-accent-cyan); text-decoration:none; min-height:44px; display:inline-flex; align-items:center; }
+  .breadcrumbs a:hover { text-decoration: underline; }
+  .article-card { padding: 1.5rem; }
+  .kicker { font-size:.72rem; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); margin:0 0 .4rem; }
+  .title { font-size: clamp(1.6rem, 5vw, 2.4rem); margin:0 0 .5rem; line-height:1.2; }
+  .date { font-size:.8rem; color:var(--muted); margin:0; }
+  .summary { margin:1.2rem 0 0; color:#c4d1db; line-height:1.8; font-size:1.02rem; }
+  .tags { list-style:none; padding:0; margin:1.1rem 0 0; display:flex; gap:.5rem; flex-wrap:wrap; }
+  .tag { font-size:.72rem; color:#aebbc7; }
+  .actions { display:flex; gap:.8rem; flex-wrap:wrap; margin-top:1.6rem; }
+  .btn-primary, .btn-secondary { display:inline-flex; align-items:center; min-height:44px; padding:.6rem 1.1rem; border-radius:.6rem; text-decoration:none; font-weight:600; }
+  .btn-primary { background:var(--color-accent-amber); color:#0a1628; }
+  .btn-secondary { border:1px solid rgba(232,220,196,.25); color:#c4d1db; }
+  .btn-secondary:hover { border-color:var(--color-accent-cyan); color:#fff; }
+  .note { margin-top:1.4rem; font-size:.78rem; color:var(--muted); line-height:1.6; }
+</style>

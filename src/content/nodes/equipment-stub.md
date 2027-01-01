@@ -8,7 +8,4 @@ stages:
     status: not_started
 tags: [оборудование]
 ---
-
-# Оборудование (общая)
-
 Детализация(category: equipment) ожидается.

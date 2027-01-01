@@ -8,7 +8,4 @@ stages:
     status: not_started
 tags: [такелаж]
 ---
-
-# Такелаж (общая)
-
 Детализация(category: rigging) ожидается.

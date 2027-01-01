@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { getCollection } from 'astro:content';
+import { withBase } from '../../utils/paths';
 
 const articles = (await getCollection('articles'))
   .sort((a, b) => b.data.publishedAt - a.data.publishedAt);
@@ -12,7 +13,7 @@ const articles = (await getCollection('articles'))
   
   <div class="grid gap-4">
     {articles.map(article => (
-      <a href={article.data.sourceUrl} target="_blank" rel="noopener" 
+      <a href={withBase(`/articles/${article.id}/`)} 
          class="glass-card p-5 flex flex-col md:flex-row gap-4 items-start hover:border-amber-400/30 transition-all">
         <div class="flex-1">
           <h2 class="mono text-lg accent-amber">{article.data.title}</h2>
@@ -26,7 +27,7 @@ const articles = (await getCollection('articles'))
             {article.data.publishedAt.toLocaleDateString('ru-RU', { year: 'numeric', month: 'long', day: 'numeric' })}
           </span>
         </div>
-        <span class="btn-primary text-xs whitespace-nowrap">Читать на Дзен →</span>
+        <span class="btn-primary text-xs whitespace-nowrap">Читать выжимку →</span>
       </a>
     ))}
   </div>
