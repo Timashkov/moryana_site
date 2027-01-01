@@ -20,7 +20,17 @@ const tasks = sortTasks(raw.map(toTaskView));
 const groups = groupByStatus(tasks);
 const counts = taskCounts(tasks);
 const percent = counts.total > 0 ? Math.round((counts.done / counts.total) * 1000) / 10 : null;
-const snapshotDate = formatDateRu(new Date());
+
+// Дата последнего реального обновления: completedAt задач или publishedAt статей.
+const articleEntries = await getCollection('articles', () => true).catch(() => []);
+const taskDates = raw
+  .map((t) => t.data.completedAt)
+  .filter((d): d is Date => d instanceof Date && !Number.isNaN(d.getTime()));
+const articleDates = articleEntries
+  .map((a) => a.data.publishedAt)
+  .filter((d): d is Date => d instanceof Date && !Number.isNaN(d.getTime()));
+const lastUpdate = [...taskDates, ...articleDates].sort((a, b) => b.getTime() - a.getTime())[0];
+const snapshotDate = lastUpdate ? formatDateRu(lastUpdate) : formatDateRu(new Date());
 
 const sectionOrder: TaskStatus[] = ['in_progress', 'blocked', 'todo', 'done'];
 
