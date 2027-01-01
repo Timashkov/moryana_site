@@ -32,6 +32,30 @@ const schemaNodes = report.nodes.map((n) => ({
       <p class="mono text-sm md:text-base text-slate-400 mt-2">Статус: капитальный ремонт</p>
     </section>
 
+    <!-- БЛОК 1.1: ПАСПОРТ ПРОЕКТА (#004) -->
+    <section class="mb-6 md:mb-8 glass-card p-5 md:p-6 passport-card" aria-label="Паспорт проекта">
+      <div class="passport-head">
+        <h2 class="mono passport-title accent-amber">Паспорт проекта</h2>
+        <p class="passport-lead">
+          Деревянная парусная яхта «Моряна» (проект «Алькор») — реставрация своими руками.
+          Владелец — инженер-программист из Петербурга; цель — семейные путешествия и редкие гонки.
+          Яхта стоит на Ладоге, под зимним укрытием; текущий этап — капитальный ремонт корпуса.
+        </p>
+      </div>
+      <ul class="passport-facts" aria-label="Ключевые данные">
+        <li class="passport-fact"><span class="pf-label mono">Тип</span><span class="pf-value">деревянная парусная яхта</span></li>
+        <li class="passport-fact"><span class="pf-label mono">Проект</span><span class="pf-value">«Алькор»</span></li>
+        <li class="passport-fact"><span class="pf-label mono">Длина</span><span class="pf-value">~12,5 м</span></li>
+        <li class="passport-fact"><span class="pf-label mono">Место</span><span class="pf-value">Ладожское озеро</span></li>
+        <li class="passport-fact"><span class="pf-label mono">Статус</span><span class="pf-value accent-cyan">капитальный ремонт</span></li>
+      </ul>
+      <div class="passport-links">
+        <a class="btn-primary passport-link" href="https://vk.ru/moryana_yacht" target="_blank" rel="noopener">Хроника в VK</a>
+        <a class="btn-secondary passport-link" href="https://dzen.ru/moryana" target="_blank" rel="noopener">Статьи на Дзен</a>
+        <a class="btn-secondary passport-link" href={withBase('/tasks/')}>Смотреть состояние</a>
+      </div>
+    </section>
+
     <!-- БЛОК 2: СХЕМА -->
     <section class="relative w-full glass-card overflow-hidden schema-shell" aria-label="Схема яхты и статус узлов">
       <YachtSchema
@@ -157,6 +181,18 @@ const schemaNodes = report.nodes.map((n) => ({
     min-height: 280px;
   }
   .state-card { margin-bottom: 0; }
+  .passport-card { padding: 1.25rem; }
+  .passport-head { margin-bottom: 1rem; }
+  .passport-title { font-size: 1.1rem; margin: 0 0 0.5rem; }
+  .passport-lead { margin: 0; color: #c4d1db; line-height: 1.75; max-width: 60rem; }
+  .passport-facts { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+  .passport-fact { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.5rem 0.75rem; border: 1px solid rgba(232, 220, 196, 0.1); border-radius: 0.6rem; background: rgba(10, 22, 40, 0.35); }
+  .pf-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+  .pf-value { font-size: 0.85rem; color: #f3ead8; text-align: right; }
+  .passport-links { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.1rem; }
+  .passport-link { font-size: 0.8rem; }
+  @media (min-width: 640px) { .passport-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (min-width: 900px) { .passport-facts { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
   .state-head {
     display: flex;
     flex-wrap: wrap;
